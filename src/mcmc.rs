@@ -14,7 +14,11 @@ pub struct MetropolisHastings {
 
 impl MetropolisHastings {
     pub fn new(proposal_sigma: f64, burn_in: usize, thin: usize) -> Self {
-        MetropolisHastings { proposal_sigma, burn_in, thin }
+        MetropolisHastings {
+            proposal_sigma,
+            burn_in,
+            thin,
+        }
     }
 
     /// Run Metropolis-Hastings for a univariate target distribution.
@@ -54,9 +58,11 @@ impl MetropolisHastings {
             total_steps += 1;
 
             // Collect after burn-in, with thinning
-            if step > self.burn_in && (step - self.burn_in) % self.thin == 0 {
+            if step > self.burn_in && (step - self.burn_in).is_multiple_of(self.thin) {
                 samples.push(current);
-                if samples.len() >= n_samples { break; }
+                if samples.len() >= n_samples {
+                    break;
+                }
             }
         }
 
@@ -110,8 +116,8 @@ mod rand_distr {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::SeedableRng;
     use rand::rngs::StdRng;
+    use rand::SeedableRng;
 
     #[test]
     fn test_mh_samples_from_normal() {

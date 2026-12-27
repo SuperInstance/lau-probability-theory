@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::continuous::{beta_fn, standard_normal_inv};
+use serde::{Deserialize, Serialize};
 
 /// Conjugate prior result for Normal-Normal model (known variance).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -10,7 +10,12 @@ pub struct NormalPosterior {
 
 /// Bayesian update for Normal likelihood with known variance and Normal prior.
 /// Prior: N(mu_0, sigma_0^2), Likelihood: N(x_bar, sigma^2/n)
-pub fn normal_normal_update(mu_prior: f64, sigma_prior: f64, sigma_likelihood: f64, data: &[f64]) -> NormalPosterior {
+pub fn normal_normal_update(
+    mu_prior: f64,
+    sigma_prior: f64,
+    sigma_likelihood: f64,
+    data: &[f64],
+) -> NormalPosterior {
     let n = data.len() as f64;
     let x_bar = data.iter().sum::<f64>() / n;
     let var_prior = sigma_prior * sigma_prior;
@@ -71,7 +76,12 @@ impl BetaPosterior {
 }
 
 /// Beta-Binomial update: Beta(alpha, beta) prior + Binomial data.
-pub fn beta_binomial_update(alpha_prior: f64, beta_prior: f64, successes: u64, trials: u64) -> BetaPosterior {
+pub fn beta_binomial_update(
+    alpha_prior: f64,
+    beta_prior: f64,
+    successes: u64,
+    trials: u64,
+) -> BetaPosterior {
     BetaPosterior {
         alpha: alpha_prior + successes as f64,
         beta: beta_prior + (trials - successes) as f64,
@@ -86,8 +96,12 @@ pub struct GammaPosterior {
 }
 
 impl GammaPosterior {
-    pub fn mean(&self) -> f64 { self.shape / self.rate }
-    pub fn variance(&self) -> f64 { self.shape / (self.rate * self.rate) }
+    pub fn mean(&self) -> f64 {
+        self.shape / self.rate
+    }
+    pub fn variance(&self) -> f64 {
+        self.shape / (self.rate * self.rate)
+    }
 }
 
 /// Gamma-Poisson update: Gamma(shape, rate) prior + Poisson data.
@@ -102,19 +116,27 @@ pub fn gamma_poisson_update(shape_prior: f64, rate_prior: f64, data: &[f64]) -> 
 
 /// Approximate Beta quantile via bisection.
 pub fn beta_quantile(p: f64, a: f64, b: f64) -> f64 {
-    if p <= 0.0 { return 0.0; }
-    if p >= 1.0 { return 1.0; }
+    if p <= 0.0 {
+        return 0.0;
+    }
+    if p >= 1.0 {
+        return 1.0;
+    }
     let _beta_val = beta_fn(a, b);
-    let beta_cdf = |x: f64| -> f64 {
-        crate::continuous::regularized_beta(x, a, b)
-    };
+    let beta_cdf = |x: f64| -> f64 { crate::continuous::regularized_beta(x, a, b) };
     let mut lo = 0.0;
     let mut hi = 1.0;
     for _ in 0..100 {
         let mid = (lo + hi) / 2.0;
         let cdf_mid = beta_cdf(mid);
-        if (cdf_mid - p).abs() < 1e-8 { return mid; }
-        if cdf_mid < p { lo = mid; } else { hi = mid; }
+        if (cdf_mid - p).abs() < 1e-8 {
+            return mid;
+        }
+        if cdf_mid < p {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
     }
     (lo + hi) / 2.0
 }

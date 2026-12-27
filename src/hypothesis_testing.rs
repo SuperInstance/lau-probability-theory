@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::continuous::standard_normal_cdf;
+use serde::{Deserialize, Serialize};
 
 /// Result of a hypothesis test.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,7 +40,9 @@ pub fn t_test(sample_mean: f64, sample_std: f64, mu_0: f64, n: usize, alpha: f64
 /// Chi-squared goodness-of-fit test.
 pub fn chi_squared_test(observed: &[f64], expected: &[f64], alpha: f64) -> TestResult {
     assert_eq!(observed.len(), expected.len());
-    let chi2: f64 = observed.iter().zip(expected.iter())
+    let chi2: f64 = observed
+        .iter()
+        .zip(expected.iter())
         .map(|(o, e)| (o - e).powi(2) / e)
         .sum();
     let df = observed.len() as f64 - 1.0;
@@ -56,10 +58,11 @@ pub fn chi_squared_test(observed: &[f64], expected: &[f64], alpha: f64) -> TestR
 /// Chi-squared CDF using regularized gamma function.
 /// P(chi2; k) = regularized_gamma_p(k/2, x/2)
 pub fn chi2_cdf(x: f64, df: f64) -> f64 {
-    if x <= 0.0 { return 0.0; }
+    if x <= 0.0 {
+        return 0.0;
+    }
     crate::continuous::regularized_gamma_p(df / 2.0, x / 2.0)
 }
-
 
 /// Approximate t-distribution CDF using normal approximation for large df.
 pub fn t_cdf(t: f64, df: f64) -> f64 {
@@ -71,7 +74,11 @@ pub fn t_cdf(t: f64, df: f64) -> f64 {
     // Hill's approximation
     let x = df / (df + t * t);
     let p = 0.5 * regularized_beta(x, df / 2.0, 0.5);
-    if t >= 0.0 { 1.0 - p } else { p }
+    if t >= 0.0 {
+        1.0 - p
+    } else {
+        p
+    }
 }
 
 fn regularized_beta(x: f64, a: f64, b: f64) -> f64 {

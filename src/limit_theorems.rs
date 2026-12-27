@@ -1,7 +1,12 @@
 use crate::distributions::{Distribution, SampleStats};
 
 /// Verify the Central Limit Theorem: sample means of any distribution converge to Normal.
-pub fn verify_clt<D: Distribution>(dist: &D, sample_size: usize, num_means: usize, rng: &mut impl rand::Rng) -> SampleStats {
+pub fn verify_clt<D: Distribution>(
+    dist: &D,
+    sample_size: usize,
+    num_means: usize,
+    rng: &mut impl rand::Rng,
+) -> SampleStats {
     let mut means: Vec<f64> = Vec::with_capacity(num_means);
     for _ in 0..num_means {
         let sample: Vec<f64> = (0..sample_size).map(|_| dist.sample(rng)).collect();
@@ -12,7 +17,11 @@ pub fn verify_clt<D: Distribution>(dist: &D, sample_size: usize, num_means: usiz
 }
 
 /// Verify the Law of Large Numbers: sample mean converges to true mean.
-pub fn verify_lln<D: Distribution>(dist: &D, max_samples: usize, rng: &mut impl rand::Rng) -> Vec<(usize, f64)> {
+pub fn verify_lln<D: Distribution>(
+    dist: &D,
+    max_samples: usize,
+    rng: &mut impl rand::Rng,
+) -> Vec<(usize, f64)> {
     let true_mean = dist.mean();
     let mut running_sum = 0.0;
     let mut results = Vec::new();
@@ -40,7 +49,9 @@ pub fn ks_statistic<D: Distribution>(dist: &D, samples: &[f64]) -> f64 {
         let emp_cdf = (i + 1) as f64 / n;
         let theo_cdf = dist.cdf(x);
         let diff = (emp_cdf - theo_cdf).abs();
-        if diff > max_diff { max_diff = diff; }
+        if diff > max_diff {
+            max_diff = diff;
+        }
     }
     max_diff
 }
@@ -48,10 +59,10 @@ pub fn ks_statistic<D: Distribution>(dist: &D, samples: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::discrete::{Bernoulli, Binomial};
     use crate::continuous::Exponential;
-    use rand::SeedableRng;
+    use crate::discrete::{Bernoulli, Binomial};
     use rand::rngs::StdRng;
+    use rand::SeedableRng;
 
     #[test]
     fn test_clt_convergence_bernoulli() {
@@ -86,7 +97,7 @@ mod tests {
         let late_error = results[9999].1;
         // Late error should generally be smaller
         assert!(late_error < early_error * 5.0); // Allow some slack
-        // Final error should be small
+                                                 // Final error should be small
         assert!(late_error < 0.1);
     }
 }

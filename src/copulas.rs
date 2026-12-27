@@ -1,7 +1,7 @@
-use serde::{Deserialize, Serialize};
-use rand::Rng;
+use crate::continuous::{standard_normal_cdf, standard_normal_inv, Normal};
 use crate::distributions::Distribution;
-use crate::continuous::{Normal, standard_normal_cdf, standard_normal_inv};
+use rand::Rng;
+use serde::{Deserialize, Serialize};
 
 /// Gaussian (normal) copula.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -17,8 +17,12 @@ impl GaussianCopula {
 
     /// CDF of the Gaussian copula at (u, v).
     pub fn cdf(&self, u: f64, v: f64) -> f64 {
-        if u <= 0.0 || v <= 0.0 { return 0.0; }
-        if u >= 1.0 && v >= 1.0 { return 1.0; }
+        if u <= 0.0 || v <= 0.0 {
+            return 0.0;
+        }
+        if u >= 1.0 && v >= 1.0 {
+            return 1.0;
+        }
         let x = standard_normal_inv(u);
         let y = standard_normal_inv(v);
         // Use numerical integration for bivariate normal CDF
@@ -28,7 +32,8 @@ impl GaussianCopula {
     /// Sample from the Gaussian copula.
     pub fn sample(&self, rng: &mut impl Rng) -> (f64, f64) {
         let z1 = Normal::standard().sample(rng);
-        let z2 = self.rho * z1 + (1.0 - self.rho * self.rho).sqrt() * Normal::standard().sample(rng);
+        let z2 =
+            self.rho * z1 + (1.0 - self.rho * self.rho).sqrt() * Normal::standard().sample(rng);
         (standard_normal_cdf(z1), standard_normal_cdf(z2))
     }
 
@@ -52,9 +57,15 @@ impl ClaytonCopula {
 
     /// CDF of the Clayton copula.
     pub fn cdf(&self, u: f64, v: f64) -> f64 {
-        if u <= 0.0 || v <= 0.0 { return 0.0; }
-        if u >= 1.0 && v >= 1.0 { return 1.0; }
-        if self.theta == 0.0 { return u * v } // Independence
+        if u <= 0.0 || v <= 0.0 {
+            return 0.0;
+        }
+        if u >= 1.0 && v >= 1.0 {
+            return 1.0;
+        }
+        if self.theta == 0.0 {
+            return u * v;
+        } // Independence
         let t = self.theta;
         (u.powf(-t) + v.powf(-t) - 1.0).powf(-1.0 / t).max(0.0)
     }
@@ -68,7 +79,7 @@ impl ClaytonCopula {
         let w: f64 = rng.gen();
         let t = self.theta;
         let v = (1.0 + u.powf(-t) * (w.powf(-t / (1.0 + t)) - 1.0)).powf(-1.0 / t);
-        (u, v.max(0.0).min(1.0))
+        (u, v.clamp(0.0, 1.0))
     }
 
     /// Kendall's tau for Clayton copula.
@@ -82,12 +93,24 @@ impl ClaytonCopula {
 pub struct IndependenceCopula;
 
 impl IndependenceCopula {
-    pub fn new() -> Self { IndependenceCopula }
-    pub fn cdf(&self, u: f64, v: f64) -> f64 { u * v }
+    pub fn new() -> Self {
+        IndependenceCopula
+    }
+    pub fn cdf(&self, u: f64, v: f64) -> f64 {
+        u * v
+    }
     pub fn sample(&self, rng: &mut impl Rng) -> (f64, f64) {
         (rng.gen::<f64>(), rng.gen::<f64>())
     }
-    pub fn kendall_tau(&self) -> f64 { 0.0 }
+    pub fn kendall_tau(&self) -> f64 {
+        0.0
+    }
+}
+
+impl Default for IndependenceCopula {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 /// Approximate bivariate normal CDF.
@@ -121,9 +144,9 @@ fn bivariate_normal_cdf(x: f64, y: f64, rho: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::SeedableRng;
-    use rand::rngs::StdRng;
     use approx::assert_relative_eq;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
 
     #[test]
     fn test_independence_copula() {
@@ -166,8 +189,8 @@ mod tests {
         let cop = GaussianCopula::new(0.5);
         for _ in 0..100 {
             let (u, v) = cop.sample(&mut rng);
-            assert!(u >= 0.0 && u <= 1.0);
-            assert!(v >= 0.0 && v <= 1.0);
+            assert!((0.0..=1.0).contains(&u));
+            assert!((0.0..=1.0).contains(&v));
         }
     }
 
@@ -177,8 +200,8 @@ mod tests {
         let cop = ClaytonCopula::new(1.5);
         for _ in 0..100 {
             let (u, v) = cop.sample(&mut rng);
-            assert!(u >= 0.0 && u <= 1.0);
-            assert!(v >= 0.0 && v <= 1.0);
+            assert!((0.0..=1.0).contains(&u));
+            assert!((0.0..=1.0).contains(&v));
         }
     }
 }

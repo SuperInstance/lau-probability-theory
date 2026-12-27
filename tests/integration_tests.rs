@@ -1,13 +1,15 @@
-use lau_probability_theory::distributions::Distribution;
-use lau_probability_theory::discrete::*;
-use lau_probability_theory::continuous::*;
-use lau_probability_theory::mcmc::*;
-use lau_probability_theory::application::*;
-use rand::{Rng, SeedableRng};
-use rand::rngs::StdRng;
 use approx::assert_relative_eq;
+use lau_probability_theory::application::*;
+use lau_probability_theory::continuous::*;
+use lau_probability_theory::discrete::*;
+use lau_probability_theory::distributions::Distribution;
+use lau_probability_theory::mcmc::*;
+use rand::rngs::StdRng;
+use rand::{Rng, SeedableRng};
 
-fn rng() -> StdRng { StdRng::seed_from_u64(42) }
+fn rng() -> StdRng {
+    StdRng::seed_from_u64(42)
+}
 
 // ===== Discrete Distributions =====
 

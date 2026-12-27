@@ -17,15 +17,35 @@ impl Bernoulli {
 
 impl Distribution for Bernoulli {
     fn pdf(&self, x: f64) -> f64 {
-        if x == 1.0 { self.p } else if x == 0.0 { 1.0 - self.p } else { 0.0 }
+        if x == 1.0 {
+            self.p
+        } else if x == 0.0 {
+            1.0 - self.p
+        } else {
+            0.0
+        }
     }
     fn cdf(&self, x: f64) -> f64 {
-        if x < 0.0 { 0.0 } else if x < 1.0 { 1.0 - self.p } else { 1.0 }
+        if x < 0.0 {
+            0.0
+        } else if x < 1.0 {
+            1.0 - self.p
+        } else {
+            1.0
+        }
     }
-    fn mean(&self) -> f64 { self.p }
-    fn variance(&self) -> f64 { self.p * (1.0 - self.p) }
+    fn mean(&self) -> f64 {
+        self.p
+    }
+    fn variance(&self) -> f64 {
+        self.p * (1.0 - self.p)
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
-        if rng.gen::<f64>() < self.p { 1.0 } else { 0.0 }
+        if rng.gen::<f64>() < self.p {
+            1.0
+        } else {
+            0.0
+        }
     }
     fn mgf(&self, t: f64) -> f64 {
         1.0 - self.p + self.p * t.exp()
@@ -46,32 +66,47 @@ impl Binomial {
     }
 
     fn log_factorial(k: u64) -> f64 {
-        if k == 0 { 0.0 } else {
+        if k == 0 {
+            0.0
+        } else {
             let mut s = 0.0;
-            for i in 1..=k { s += (i as f64).ln(); }
+            for i in 1..=k {
+                s += (i as f64).ln();
+            }
             s
         }
     }
 
     pub fn pmf(&self, k: u64) -> f64 {
-        if k > self.n { return 0.0; }
-        let log_comb = Self::log_factorial(self.n) - Self::log_factorial(k) - Self::log_factorial(self.n - k);
+        if k > self.n {
+            return 0.0;
+        }
+        let log_comb =
+            Self::log_factorial(self.n) - Self::log_factorial(k) - Self::log_factorial(self.n - k);
         (log_comb + (k as f64) * self.p.ln() + ((self.n - k) as f64) * (1.0 - self.p).ln()).exp()
     }
 }
 
 impl Distribution for Binomial {
-    fn pdf(&self, x: f64) -> f64 { self.pmf(x as u64) }
+    fn pdf(&self, x: f64) -> f64 {
+        self.pmf(x as u64)
+    }
     fn cdf(&self, x: f64) -> f64 {
         let k = x.floor() as u64;
         (0..=k.min(self.n)).map(|i| self.pmf(i)).sum()
     }
-    fn mean(&self) -> f64 { self.n as f64 * self.p }
-    fn variance(&self) -> f64 { self.n as f64 * self.p * (1.0 - self.p) }
+    fn mean(&self) -> f64 {
+        self.n as f64 * self.p
+    }
+    fn variance(&self) -> f64 {
+        self.n as f64 * self.p * (1.0 - self.p)
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         let mut successes = 0u64;
         for _ in 0..self.n {
-            if rng.gen::<f64>() < self.p { successes += 1; }
+            if rng.gen::<f64>() < self.p {
+                successes += 1;
+            }
         }
         successes as f64
     }
@@ -103,13 +138,19 @@ impl Poisson {
 }
 
 impl Distribution for Poisson {
-    fn pdf(&self, x: f64) -> f64 { self.pmf(x as u64) }
+    fn pdf(&self, x: f64) -> f64 {
+        self.pmf(x as u64)
+    }
     fn cdf(&self, x: f64) -> f64 {
         let k = x.floor() as u64;
         (0..=k).map(|i| self.pmf(i)).sum()
     }
-    fn mean(&self) -> f64 { self.lambda }
-    fn variance(&self) -> f64 { self.lambda }
+    fn mean(&self) -> f64 {
+        self.lambda
+    }
+    fn variance(&self) -> f64 {
+        self.lambda
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         // Knuth's algorithm
         let l = (-self.lambda).exp();
@@ -118,7 +159,9 @@ impl Distribution for Poisson {
         loop {
             k += 1;
             p *= rng.gen::<f64>();
-            if p <= l { break; }
+            if p <= l {
+                break;
+            }
         }
         (k - 1) as f64
     }
@@ -140,22 +183,34 @@ impl Geometric {
     }
 
     pub fn pmf(&self, k: u64) -> f64 {
-        if k == 0 { return 0.0; }
+        if k == 0 {
+            return 0.0;
+        }
         self.p * (1.0 - self.p).powi(k as i32 - 1)
     }
 }
 
 impl Distribution for Geometric {
-    fn pdf(&self, x: f64) -> f64 { self.pmf(x as u64) }
+    fn pdf(&self, x: f64) -> f64 {
+        self.pmf(x as u64)
+    }
     fn cdf(&self, x: f64) -> f64 {
-        if x < 1.0 { return 0.0; }
+        if x < 1.0 {
+            return 0.0;
+        }
         1.0 - (1.0 - self.p).powi(x.floor() as i32)
     }
-    fn mean(&self) -> f64 { 1.0 / self.p }
-    fn variance(&self) -> f64 { (1.0 - self.p) / (self.p * self.p) }
+    fn mean(&self) -> f64 {
+        1.0 / self.p
+    }
+    fn variance(&self) -> f64 {
+        (1.0 - self.p) / (self.p * self.p)
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         let mut trials = 1u64;
-        while rng.gen::<f64>() >= self.p { trials += 1; }
+        while rng.gen::<f64>() >= self.p {
+            trials += 1;
+        }
         trials as f64
     }
     fn mgf(&self, t: f64) -> f64 {
@@ -176,11 +231,17 @@ impl Hypergeometric {
     pub fn new(population: u64, successes: u64, draws: u64) -> Self {
         assert!(successes <= population, "successes must be <= population");
         assert!(draws <= population, "draws must be <= population");
-        Hypergeometric { population, successes, draws }
+        Hypergeometric {
+            population,
+            successes,
+            draws,
+        }
     }
 
     fn log_comb(n: u64, k: u64) -> f64 {
-        if k > n { return f64::NEG_INFINITY; }
+        if k > n {
+            return f64::NEG_INFINITY;
+        }
         let mut s = 0.0;
         for i in 0..k.min(n - k) {
             s += ((n - i) as f64).ln() - ((i + 1) as f64).ln();
@@ -189,15 +250,20 @@ impl Hypergeometric {
     }
 
     pub fn pmf(&self, k: u64) -> f64 {
-        if k > self.draws || k > self.successes { return 0.0; }
-        let num = Self::log_comb(self.successes, k) + Self::log_comb(self.population - self.successes, self.draws - k);
+        if k > self.draws || k > self.successes {
+            return 0.0;
+        }
+        let num = Self::log_comb(self.successes, k)
+            + Self::log_comb(self.population - self.successes, self.draws - k);
         let den = Self::log_comb(self.population, self.draws);
         (num - den).exp()
     }
 }
 
 impl Distribution for Hypergeometric {
-    fn pdf(&self, x: f64) -> f64 { self.pmf(x as u64) }
+    fn pdf(&self, x: f64) -> f64 {
+        self.pmf(x as u64)
+    }
     fn cdf(&self, x: f64) -> f64 {
         let k = x.floor() as u64;
         (0..=k).map(|i| self.pmf(i)).sum()

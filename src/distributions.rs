@@ -31,7 +31,14 @@ impl SampleStats {
     pub fn from_samples(samples: &[f64]) -> Self {
         let n = samples.len();
         if n == 0 {
-            return SampleStats { n: 0, mean: 0.0, variance: 0.0, std_dev: 0.0, min: 0.0, max: 0.0 };
+            return SampleStats {
+                n: 0,
+                mean: 0.0,
+                variance: 0.0,
+                std_dev: 0.0,
+                min: 0.0,
+                max: 0.0,
+            };
         }
         let mean = samples.iter().sum::<f64>() / n as f64;
         let variance = if n > 1 {
