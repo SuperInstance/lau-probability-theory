@@ -32,7 +32,14 @@ impl SampleStats {
         let n = samples.len();
         if n == 0 {
             let nan = f64::NAN;
-            return SampleStats { n: 0, mean: nan, variance: nan, std_dev: nan, min: nan, max: nan };
+            return SampleStats {
+                n: 0,
+                mean: nan,
+                variance: nan,
+                std_dev: nan,
+                min: nan,
+                max: nan,
+            };
         }
         let mean = samples.iter().sum::<f64>() / n as f64;
         let variance = if n > 1 {

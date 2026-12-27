@@ -1,5 +1,5 @@
+use crate::bayesian::{normal_credible_interval, normal_normal_update, BetaPosterior};
 use serde::{Deserialize, Serialize};
-use crate::bayesian::{BetaPosterior, normal_normal_update, normal_credible_interval};
 
 /// Represents an agent's belief about a binary outcome (e.g., "will action succeed?").
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -45,7 +45,7 @@ impl BinaryBelief {
     /// Confidence level: 1 - uncertainty (normalized).
     pub fn confidence(&self) -> f64 {
         (1.0 - self.uncertainty() * 4.0).clamp(0.0, 1.0)
-}
+    }
 }
 
 /// Represents an agent's belief about a continuous quantity (e.g., "how long will this take?").
@@ -59,7 +59,12 @@ pub struct ContinuousBelief {
 
 impl ContinuousBelief {
     pub fn new(label: &str, mu: f64, sigma: f64) -> Self {
-        ContinuousBelief { mu, sigma, label: label.to_string(), observations: 0 }
+        ContinuousBelief {
+            mu,
+            sigma,
+            label: label.to_string(),
+            observations: 0,
+        }
     }
 
     /// Update with new observation (known measurement noise sigma_likelihood).
@@ -77,10 +82,14 @@ impl ContinuousBelief {
     }
 
     /// Expected value.
-    pub fn expected_value(&self) -> f64 { self.mu }
+    pub fn expected_value(&self) -> f64 {
+        self.mu
+    }
 
     /// Uncertainty.
-    pub fn uncertainty(&self) -> f64 { self.sigma }
+    pub fn uncertainty(&self) -> f64 {
+        self.sigma
+    }
 
     /// 95% credible interval.
     pub fn credible_interval_95(&self) -> (f64, f64) {
@@ -108,7 +117,11 @@ impl Default for Decision {
 }
 
 impl Decision {
-    pub fn new() -> Self { Decision { options: Vec::new() } }
+    pub fn new() -> Self {
+        Decision {
+            options: Vec::new(),
+        }
+    }
 
     pub fn add_option(&mut self, label: &str, expected_utility: f64, utility_std: f64) {
         self.options.push(DecisionOption {
@@ -126,7 +139,7 @@ impl Decision {
         self.options
             .iter()
             .max_by(|a, b| a.expected_utility.total_cmp(&b.expected_utility))
-}
+    }
 
     /// Probability that option i has higher utility than option j (normal approximation).
     pub fn prob_i_beats_j(&self, i: usize, j: usize) -> f64 {
@@ -142,7 +155,7 @@ impl Decision {
             return if diff_mean > 0.0 { 1.0 } else { 0.0 };
         }
         crate::continuous::standard_normal_cdf(diff_mean / diff_std)
-}
+    }
 }
 
 #[cfg(test)]
@@ -222,12 +235,20 @@ mod tests {
         let mut task_b = BinaryBelief::uninformative("task_b_success");
 
         // Task A: 8 successes out of 10
-        for _ in 0..8 { task_a.observe(true); }
-        for _ in 0..2 { task_a.observe(false); }
+        for _ in 0..8 {
+            task_a.observe(true);
+        }
+        for _ in 0..2 {
+            task_a.observe(false);
+        }
 
         // Task B: 3 successes out of 10
-        for _ in 0..3 { task_b.observe(true); }
-        for _ in 0..7 { task_b.observe(false); }
+        for _ in 0..3 {
+            task_b.observe(true);
+        }
+        for _ in 0..7 {
+            task_b.observe(false);
+        }
 
         // Task A should have higher expected success
         assert!(task_a.expected_probability() > task_b.expected_probability());

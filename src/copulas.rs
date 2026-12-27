@@ -1,7 +1,7 @@
-use serde::{Deserialize, Serialize};
-use rand::Rng;
+use crate::continuous::{standard_normal_cdf, standard_normal_inv, Normal};
 use crate::distributions::Distribution;
-use crate::continuous::{Normal, standard_normal_cdf, standard_normal_inv};
+use rand::Rng;
+use serde::{Deserialize, Serialize};
 
 /// Gaussian (normal) copula.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,7 +46,7 @@ impl GaussianCopula {
             sum += f(i as f64 * h) * if i % 2 == 1 { 4.0 } else { 2.0 };
         }
         (u * v + sum * h / (6.0 * std::f64::consts::PI)).clamp(0.0, u.min(v))
-}
+    }
 
     /// Sample from the Gaussian copula.
     pub fn sample(&self, rng: &mut impl Rng) -> (f64, f64) {
@@ -54,7 +54,8 @@ impl GaussianCopula {
             return (f64::NAN, f64::NAN);
         }
         let z1 = Normal::standard().sample(rng);
-        let z2 = self.rho * z1 + (1.0 - self.rho * self.rho).sqrt() * Normal::standard().sample(rng);
+        let z2 =
+            self.rho * z1 + (1.0 - self.rho * self.rho).sqrt() * Normal::standard().sample(rng);
         (standard_normal_cdf(z1), standard_normal_cdf(z2))
     }
 
@@ -103,7 +104,7 @@ impl ClaytonCopula {
         } else {
             base.powf(-1.0 / t)
         }
-}
+    }
 
     /// Sample from the Clayton copula using conditional method.
     pub fn sample(&self, rng: &mut impl Rng) -> (f64, f64) {
@@ -130,7 +131,7 @@ impl ClaytonCopula {
             (1.0 + u.powf(-t) * s.exp_m1()).max(0.0).powf(-1.0 / t)
         };
         (u, v.clamp(0.0, 1.0))
-}
+    }
 
     /// Kendall's tau for Clayton copula.
     pub fn kendall_tau(&self) -> f64 {
@@ -149,22 +150,26 @@ impl Default for IndependenceCopula {
 }
 
 impl IndependenceCopula {
-    pub fn new() -> Self { IndependenceCopula }
+    pub fn new() -> Self {
+        IndependenceCopula
+    }
     pub fn cdf(&self, u: f64, v: f64) -> f64 {
         u.clamp(0.0, 1.0) * v.clamp(0.0, 1.0)
-}
+    }
     pub fn sample(&self, rng: &mut impl Rng) -> (f64, f64) {
         (rng.gen::<f64>(), rng.gen::<f64>())
     }
-    pub fn kendall_tau(&self) -> f64 { 0.0 }
+    pub fn kendall_tau(&self) -> f64 {
+        0.0
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::SeedableRng;
-    use rand::rngs::StdRng;
     use approx::assert_relative_eq;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
 
     #[test]
     fn test_independence_copula() {

@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::continuous::standard_normal_inv;
+use serde::{Deserialize, Serialize};
 
 /// Conjugate prior result for Normal-Normal model (known variance).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -10,7 +10,12 @@ pub struct NormalPosterior {
 
 /// Bayesian update for Normal likelihood with known variance and Normal prior.
 /// Prior: N(mu_0, sigma_0^2), Likelihood: N(x_bar, sigma^2/n)
-pub fn normal_normal_update(mu_prior: f64, sigma_prior: f64, sigma_likelihood: f64, data: &[f64]) -> NormalPosterior {
+pub fn normal_normal_update(
+    mu_prior: f64,
+    sigma_prior: f64,
+    sigma_likelihood: f64,
+    data: &[f64],
+) -> NormalPosterior {
     let known = mu_prior.is_finite()
         && sigma_prior > 0.0
         && sigma_likelihood > 0.0
@@ -91,10 +96,13 @@ impl BetaPosterior {
 }
 
 /// Beta-Binomial update: Beta(alpha, beta) prior + Binomial data.
-pub fn beta_binomial_update(alpha_prior: f64, beta_prior: f64, successes: u64, trials: u64) -> BetaPosterior {
-    let failures = trials
-        .checked_sub(successes)
-        .map_or(f64::NAN, |f| f as f64);
+pub fn beta_binomial_update(
+    alpha_prior: f64,
+    beta_prior: f64,
+    successes: u64,
+    trials: u64,
+) -> BetaPosterior {
+    let failures = trials.checked_sub(successes).map_or(f64::NAN, |f| f as f64);
     BetaPosterior {
         alpha: if failures.is_nan() {
             f64::NAN
@@ -113,8 +121,12 @@ pub struct GammaPosterior {
 }
 
 impl GammaPosterior {
-    pub fn mean(&self) -> f64 { self.shape / self.rate }
-    pub fn variance(&self) -> f64 { self.shape / (self.rate * self.rate) }
+    pub fn mean(&self) -> f64 {
+        self.shape / self.rate
+    }
+    pub fn variance(&self) -> f64 {
+        self.shape / (self.rate * self.rate)
+    }
 }
 
 /// Gamma-Poisson update: Gamma(shape, rate) prior + Poisson data.

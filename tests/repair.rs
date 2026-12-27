@@ -30,7 +30,11 @@ fn beta_cdf_matches_integration() {
         let x = random(&mut s);
         let d = Beta::new(a, b);
         let exact = simpson(|t| d.pdf(t), 0.0, x);
-        assert!((d.cdf(x) - exact).abs() < 1e-6, "{a} {b} {x} {} {exact}", d.cdf(x));
+        assert!(
+            (d.cdf(x) - exact).abs() < 1e-6,
+            "{a} {b} {x} {} {exact}",
+            d.cdf(x)
+        );
     }
 }
 
@@ -46,8 +50,13 @@ fn gamma_cdf_and_t_cdf_match_integration() {
         let (df, t) = (1.0 + 40.0 * random(&mut s), 6.0 * random(&mut s) - 3.0);
         let c = (log_gamma((df + 1.0) / 2.0) - log_gamma(df / 2.0)).exp()
             / (df * std::f64::consts::PI).sqrt();
-        let exact =
-            0.5 + simpson(|u| c * (1.0 + u * u / df).powf(-(df + 1.0) / 2.0), 0.0, t.abs()).copysign(t);
+        let exact = 0.5
+            + simpson(
+                |u| c * (1.0 + u * u / df).powf(-(df + 1.0) / 2.0),
+                0.0,
+                t.abs(),
+            )
+            .copysign(t);
         assert!((t_cdf(t, df) - exact).abs() < 1e-6, "{df} {t}");
     }
 }

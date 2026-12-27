@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::continuous::{incomplete_gamma, standard_normal_cdf};
+use serde::{Deserialize, Serialize};
 
 /// Result of a hypothesis test.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -88,7 +88,6 @@ pub fn chi2_cdf(x: f64, df: f64) -> f64 {
     }
     crate::continuous::regularized_gamma_p(df / 2.0, x / 2.0)
 }
-
 
 /// Approximate t-distribution CDF using normal approximation for large df.
 pub fn t_cdf(t: f64, df: f64) -> f64 {

@@ -4,7 +4,12 @@ use crate::distributions::{Distribution, SampleStats};
 const MAX_DRAWS: usize = 10_000_000;
 
 /// Verify the Central Limit Theorem: sample means of any distribution converge to Normal.
-pub fn verify_clt<D: Distribution>(dist: &D, sample_size: usize, num_means: usize, rng: &mut impl rand::Rng) -> SampleStats {
+pub fn verify_clt<D: Distribution>(
+    dist: &D,
+    sample_size: usize,
+    num_means: usize,
+    rng: &mut impl rand::Rng,
+) -> SampleStats {
     let draws = sample_size.checked_mul(num_means);
     if sample_size == 0 || !draws.is_some_and(|n| n <= MAX_DRAWS) {
         return SampleStats::from_samples(&[]);
@@ -19,7 +24,11 @@ pub fn verify_clt<D: Distribution>(dist: &D, sample_size: usize, num_means: usiz
 }
 
 /// Verify the Law of Large Numbers: sample mean converges to true mean.
-pub fn verify_lln<D: Distribution>(dist: &D, max_samples: usize, rng: &mut impl rand::Rng) -> Vec<(usize, f64)> {
+pub fn verify_lln<D: Distribution>(
+    dist: &D,
+    max_samples: usize,
+    rng: &mut impl rand::Rng,
+) -> Vec<(usize, f64)> {
     if max_samples > MAX_DRAWS {
         return Vec::new();
     }
@@ -66,10 +75,10 @@ pub fn ks_statistic<D: Distribution>(dist: &D, samples: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::discrete::{Bernoulli, Binomial};
     use crate::continuous::Exponential;
-    use rand::SeedableRng;
+    use crate::discrete::{Bernoulli, Binomial};
     use rand::rngs::StdRng;
+    use rand::SeedableRng;
 
     #[test]
     fn test_clt_convergence_bernoulli() {
@@ -104,7 +113,7 @@ mod tests {
         let late_error = results[9999].1;
         // Late error should generally be smaller
         assert!(late_error < early_error * 5.0); // Allow some slack
-        // Final error should be small
+                                                 // Final error should be small
         assert!(late_error < 0.1);
     }
 }

@@ -21,25 +21,37 @@ impl Distribution for Uniform {
             return f64::NAN;
         }
 
-        if x < self.a || x > self.b { 0.0 } else { 1.0 / (self.b - self.a) }
+        if x < self.a || x > self.b {
+            0.0
+        } else {
+            1.0 / (self.b - self.a)
+        }
     }
     fn cdf(&self, x: f64) -> f64 {
         if !(self.a < self.b && (self.b - self.a).is_finite()) {
             return f64::NAN;
         }
 
-        if x <= self.a { 0.0 } else if x >= self.b { 1.0 } else { (x - self.a) / (self.b - self.a) }
+        if x <= self.a {
+            0.0
+        } else if x >= self.b {
+            1.0
+        } else {
+            (x - self.a) / (self.b - self.a)
+        }
     }
     fn mean(&self) -> f64 {
         if !(self.a < self.b && (self.b - self.a).is_finite()) {
             return f64::NAN;
         }
- (self.a + self.b) / 2.0 }
+        (self.a + self.b) / 2.0
+    }
     fn variance(&self) -> f64 {
         if !(self.a < self.b && (self.b - self.a).is_finite()) {
             return f64::NAN;
         }
- (self.b - self.a).powi(2) / 12.0 }
+        (self.b - self.a).powi(2) / 12.0
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         if !(self.a < self.b && (self.b - self.a).is_finite()) {
             return f64::NAN;
@@ -58,7 +70,7 @@ impl Distribution for Uniform {
         // e^{ta} (e^{t(b-a)} - 1) / (t (b-a))
         let w = t * (self.b - self.a);
         (t * self.a).exp() * w.exp_m1() / w
-}
+    }
 }
 
 /// Normal (Gaussian) distribution.
@@ -73,7 +85,12 @@ impl Normal {
         Normal { mu, sigma }
     }
 
-    pub fn standard() -> Self { Normal { mu: 0.0, sigma: 1.0 } }
+    pub fn standard() -> Self {
+        Normal {
+            mu: 0.0,
+            sigma: 1.0,
+        }
+    }
 }
 
 impl Distribution for Normal {
@@ -91,17 +108,19 @@ impl Distribution for Normal {
         }
 
         standard_normal_cdf((x - self.mu) / self.sigma)
-}
+    }
     fn mean(&self) -> f64 {
         if !(self.mu.is_finite() && self.sigma > 0.0 && self.sigma.is_finite()) {
             return f64::NAN;
         }
- self.mu }
+        self.mu
+    }
     fn variance(&self) -> f64 {
         if !(self.mu.is_finite() && self.sigma > 0.0 && self.sigma.is_finite()) {
             return f64::NAN;
         }
- self.sigma * self.sigma }
+        self.sigma * self.sigma
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         if !(self.mu.is_finite() && self.sigma > 0.0 && self.sigma.is_finite()) {
             return f64::NAN;
@@ -111,7 +130,7 @@ impl Distribution for Normal {
         let u2: f64 = rng.gen();
         let z0 = (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos();
         self.mu + self.sigma * z0
-}
+    }
     fn mgf(&self, t: f64) -> f64 {
         if !(self.mu.is_finite() && self.sigma > 0.0 && self.sigma.is_finite()) {
             return f64::NAN;
@@ -139,32 +158,42 @@ impl Distribution for Exponential {
             return f64::NAN;
         }
 
-        if x < 0.0 { 0.0 } else { self.lambda * (-self.lambda * x).exp() }
+        if x < 0.0 {
+            0.0
+        } else {
+            self.lambda * (-self.lambda * x).exp()
+        }
     }
     fn cdf(&self, x: f64) -> f64 {
         if !(self.lambda > 0.0 && self.lambda.is_finite()) {
             return f64::NAN;
         }
 
-        if x < 0.0 { 0.0 } else { 1.0 - (-self.lambda * x).exp() }
+        if x < 0.0 {
+            0.0
+        } else {
+            1.0 - (-self.lambda * x).exp()
+        }
     }
     fn mean(&self) -> f64 {
         if !(self.lambda > 0.0 && self.lambda.is_finite()) {
             return f64::NAN;
         }
- 1.0 / self.lambda }
+        1.0 / self.lambda
+    }
     fn variance(&self) -> f64 {
         if !(self.lambda > 0.0 && self.lambda.is_finite()) {
             return f64::NAN;
         }
- 1.0 / (self.lambda * self.lambda) }
+        1.0 / (self.lambda * self.lambda)
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         if !(self.lambda > 0.0 && self.lambda.is_finite()) {
             return f64::NAN;
         }
 
         -(1.0 - rng.gen::<f64>()).ln() / self.lambda
-}
+    }
     fn mgf(&self, t: f64) -> f64 {
         if !(self.lambda > 0.0 && self.lambda.is_finite()) {
             return f64::NAN;
@@ -174,7 +203,7 @@ impl Distribution for Exponential {
             return f64::INFINITY;
         }
         self.lambda / (self.lambda - t)
-}
+    }
 }
 
 /// Gamma distribution.
@@ -192,7 +221,8 @@ impl Gamma {
 
 impl Distribution for Gamma {
     fn pdf(&self, x: f64) -> f64 {
-        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite()) {
+        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite())
+        {
             return f64::NAN;
         }
 
@@ -210,28 +240,36 @@ impl Distribution for Gamma {
             };
         }
         (k * rate.ln() + (k - 1.0) * x.ln() - rate * x - log_gamma(k)).exp()
-}
+    }
     fn cdf(&self, x: f64) -> f64 {
-        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite()) {
+        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite())
+        {
             return f64::NAN;
         }
 
-        if x <= 0.0 { return 0.0; }
+        if x <= 0.0 {
+            return 0.0;
+        }
         // Regularized lower incomplete gamma function
         regularized_gamma_p(self.shape, self.rate * x)
     }
     fn mean(&self) -> f64 {
-        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite()) {
+        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite())
+        {
             return f64::NAN;
         }
- self.shape / self.rate }
+        self.shape / self.rate
+    }
     fn variance(&self) -> f64 {
-        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite()) {
+        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite())
+        {
             return f64::NAN;
         }
- self.shape / (self.rate * self.rate) }
+        self.shape / (self.rate * self.rate)
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
-        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite()) {
+        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite())
+        {
             return f64::NAN;
         }
 
@@ -245,12 +283,18 @@ impl Distribution for Gamma {
                 loop {
                     x = Normal::standard().sample(rng);
                     v = 1.0 + c * x;
-                    if v > 0.0 { break; }
+                    if v > 0.0 {
+                        break;
+                    }
                 }
                 v = v * v * v;
                 let u: f64 = rng.gen();
-                if u < 1.0 - 0.0331 * x * x * x * x { return d * v / self.rate; }
-                if u.ln() < 0.5 * x * x + d * (1.0 - v + v.ln()) { return d * v / self.rate; }
+                if u < 1.0 - 0.0331 * x * x * x * x {
+                    return d * v / self.rate;
+                }
+                if u.ln() < 0.5 * x * x + d * (1.0 - v + v.ln()) {
+                    return d * v / self.rate;
+                }
             }
         } else {
             // For shape < 1, use the relation: Gamma(k) = Gamma(k+1) * U^(1/k)
@@ -260,7 +304,8 @@ impl Distribution for Gamma {
         }
     }
     fn mgf(&self, t: f64) -> f64 {
-        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite()) {
+        if !(self.shape > 0.0 && self.rate > 0.0 && self.shape.is_finite() && self.rate.is_finite())
+        {
             return f64::NAN;
         }
 
@@ -268,7 +313,7 @@ impl Distribution for Gamma {
             return f64::INFINITY;
         }
         (self.rate / (self.rate - t)).powf(self.shape)
-}
+    }
 }
 
 /// Beta distribution.
@@ -286,7 +331,8 @@ impl Beta {
 
 impl Distribution for Beta {
     fn pdf(&self, x: f64) -> f64 {
-        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite()) {
+        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite())
+        {
             return f64::NAN;
         }
 
@@ -298,23 +344,31 @@ impl Distribution for Beta {
         let term = |e: f64, v: f64| if e == 0.0 { 0.0 } else { e * v.ln() };
         (term(a - 1.0, x) + term(b - 1.0, 1.0 - x) + log_gamma(a + b) - log_gamma(a) - log_gamma(b))
             .exp()
-}
+    }
     fn cdf(&self, x: f64) -> f64 {
-        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite()) {
+        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite())
+        {
             return f64::NAN;
         }
 
-        if x <= 0.0 { return 0.0; }
-        if x >= 1.0 { return 1.0; }
+        if x <= 0.0 {
+            return 0.0;
+        }
+        if x >= 1.0 {
+            return 1.0;
+        }
         regularized_beta(x, self.alpha, self.beta)
     }
     fn mean(&self) -> f64 {
-        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite()) {
+        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite())
+        {
             return f64::NAN;
         }
- self.alpha / (self.alpha + self.beta) }
+        self.alpha / (self.alpha + self.beta)
+    }
     fn variance(&self) -> f64 {
-        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite()) {
+        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite())
+        {
             return f64::NAN;
         }
 
@@ -322,7 +376,8 @@ impl Distribution for Beta {
         self.alpha * self.beta / (ab * ab * (ab + 1.0))
     }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
-        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite()) {
+        if !(self.alpha > 0.0 && self.beta > 0.0 && self.alpha.is_finite() && self.beta.is_finite())
+        {
             return f64::NAN;
         }
 
@@ -339,9 +394,13 @@ impl Distribution for Beta {
 /// Log-gamma function (Stirling-based for large values, Lanczos for small).
 #[allow(clippy::excessive_precision, clippy::needless_range_loop)] // published Lanczos table
 pub fn log_gamma(x: f64) -> f64 {
-    if x <= 0.0 { return f64::NAN; }
+    if x <= 0.0 {
+        return f64::NAN;
+    }
     if x < 0.5 {
-        return std::f64::consts::PI.ln() - (std::f64::consts::PI * x).sin().ln() - log_gamma(1.0 - x);
+        return std::f64::consts::PI.ln()
+            - (std::f64::consts::PI * x).sin().ln()
+            - log_gamma(1.0 - x);
     }
     let z = x - 1.0;
     let g = 7.0;
@@ -422,9 +481,15 @@ pub fn standard_normal_inv(p: f64) -> f64 {
     if !(0.0..=1.0).contains(&p) {
         return f64::NAN;
     }
-    if p <= 0.0 { return f64::NEG_INFINITY; }
-    if p >= 1.0 { return f64::INFINITY; }
-    if p == 0.5 { return 0.0; }
+    if p <= 0.0 {
+        return f64::NEG_INFINITY;
+    }
+    if p >= 1.0 {
+        return f64::INFINITY;
+    }
+    if p == 0.5 {
+        return 0.0;
+    }
 
     let (tail, flip) = if p < 0.5 { (p, true) } else { (1.0 - p, false) };
 
@@ -447,7 +512,9 @@ pub fn standard_normal_inv(p: f64) -> f64 {
         }
         x -= u / (1.0 + 0.5 * x * u);
     }
-    if !flip { x = -x; }
+    if !flip {
+        x = -x;
+    }
     x
 }
 

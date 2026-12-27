@@ -18,7 +18,11 @@ pub struct MetropolisHastings {
 
 impl MetropolisHastings {
     pub fn new(proposal_sigma: f64, burn_in: usize, thin: usize) -> Self {
-        MetropolisHastings { proposal_sigma, burn_in, thin }
+        MetropolisHastings {
+            proposal_sigma,
+            burn_in,
+            thin,
+        }
     }
 
     /// Run Metropolis-Hastings for a univariate target distribution.
@@ -79,7 +83,9 @@ impl MetropolisHastings {
             // Collect after burn-in, with thinning
             if step > self.burn_in && (step - self.burn_in).is_multiple_of(self.thin) {
                 samples.push(current);
-                if samples.len() >= n_samples { break; }
+                if samples.len() >= n_samples {
+                    break;
+                }
             }
         }
 
@@ -111,7 +117,7 @@ impl MCMCResult {
         }
         let m = self.mean();
         self.samples.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n - 1) as f64
-}
+    }
     pub fn quantile(&self, p: f64) -> f64 {
         if self.samples.is_empty() || !(0.0..=1.0).contains(&p) {
             return f64::NAN;
@@ -120,7 +126,7 @@ impl MCMCResult {
         sorted.sort_by(f64::total_cmp);
         let idx = (p * (sorted.len() - 1) as f64) as usize;
         sorted[idx.min(sorted.len() - 1)]
-}
+    }
 }
 
 /// Simple rand_distr wrapper for standard normal sampling.
@@ -139,8 +145,8 @@ mod rand_distr {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::SeedableRng;
     use rand::rngs::StdRng;
+    use rand::SeedableRng;
 
     #[test]
     fn test_mh_samples_from_normal() {

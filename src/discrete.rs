@@ -33,7 +33,13 @@ impl Distribution for Bernoulli {
             return f64::NAN;
         }
 
-        if x == 1.0 { self.p } else if x == 0.0 { 1.0 - self.p } else { 0.0 }
+        if x == 1.0 {
+            self.p
+        } else if x == 0.0 {
+            1.0 - self.p
+        } else {
+            0.0
+        }
     }
     fn cdf(&self, x: f64) -> f64 {
         if !self.valid() || x.is_nan() {
@@ -46,23 +52,29 @@ impl Distribution for Bernoulli {
         } else {
             1.0
         }
-}
+    }
     fn mean(&self) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
- self.p }
+        self.p
+    }
     fn variance(&self) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
- self.p * (1.0 - self.p) }
+        self.p * (1.0 - self.p)
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
 
-        if rng.gen::<f64>() < self.p { 1.0 } else { 0.0 }
+        if rng.gen::<f64>() < self.p {
+            1.0
+        } else {
+            0.0
+        }
     }
     fn mgf(&self, t: f64) -> f64 {
         if !self.valid() {
@@ -91,7 +103,7 @@ impl Binomial {
 
     fn log_factorial(k: u64) -> f64 {
         log_gamma(k as f64 + 1.0)
-}
+    }
 
     pub fn pmf(&self, k: u64) -> f64 {
         if !self.valid() {
@@ -104,11 +116,10 @@ impl Binomial {
             let only = if self.p == 0.0 { 0 } else { self.n };
             return if k == only { 1.0 } else { 0.0 };
         }
-        let log_comb = Self::log_factorial(self.n)
-            - Self::log_factorial(k)
-            - Self::log_factorial(self.n - k);
+        let log_comb =
+            Self::log_factorial(self.n) - Self::log_factorial(k) - Self::log_factorial(self.n - k);
         (log_comb + (k as f64) * self.p.ln() + ((self.n - k) as f64) * (-self.p).ln_1p()).exp()
-}
+    }
 }
 
 impl Distribution for Binomial {
@@ -118,7 +129,7 @@ impl Distribution for Binomial {
             None if x.is_nan() => f64::NAN,
             None => 0.0,
         }
-}
+    }
     fn cdf(&self, x: f64) -> f64 {
         if !self.valid() || x.is_nan() {
             return f64::NAN;
@@ -131,29 +142,31 @@ impl Distribution for Binomial {
         }
         let k = x.floor();
         regularized_beta(1.0 - self.p, self.n as f64 - k, k + 1.0)
-}
+    }
     fn mean(&self) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
- self.n as f64 * self.p }
+        self.n as f64 * self.p
+    }
     fn variance(&self) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
- self.n as f64 * self.p * (1.0 - self.p) }
+        self.n as f64 * self.p * (1.0 - self.p)
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         match ::rand_distr::Binomial::new(self.n, self.p) {
             Ok(d) => ::rand_distr::Distribution::sample(&d, rng) as f64,
             Err(_) => f64::NAN,
         }
-}
+    }
     fn mgf(&self, t: f64) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
         (1.0 - self.p + self.p * t.exp()).powf(self.n as f64)
-}
+    }
 }
 
 /// Poisson distribution.
@@ -177,11 +190,11 @@ impl Poisson {
         }
         let log_pmf = k as f64 * self.lambda.ln() - self.lambda - Self::log_factorial(k);
         log_pmf.exp()
-}
+    }
 
     fn log_factorial(k: u64) -> f64 {
         log_gamma(k as f64 + 1.0)
-}
+    }
 }
 
 impl Distribution for Poisson {
@@ -191,7 +204,7 @@ impl Distribution for Poisson {
             None if x.is_nan() => f64::NAN,
             None => 0.0,
         }
-}
+    }
     fn cdf(&self, x: f64) -> f64 {
         if !self.valid() || x.is_nan() {
             return f64::NAN;
@@ -200,23 +213,25 @@ impl Distribution for Poisson {
             return 0.0;
         }
         incomplete_gamma(x.floor() + 1.0, self.lambda).1
-}
+    }
     fn mean(&self) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
- self.lambda }
+        self.lambda
+    }
     fn variance(&self) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
- self.lambda }
+        self.lambda
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         match ::rand_distr::Poisson::new(self.lambda) {
             Ok(d) if self.valid() => ::rand_distr::Distribution::sample(&d, rng),
             _ => f64::NAN,
         }
-}
+    }
     fn mgf(&self, t: f64) -> f64 {
         if !self.valid() {
             return f64::NAN;
@@ -249,7 +264,7 @@ impl Geometric {
             return 0.0;
         }
         self.p * (1.0 - self.p).powf((k - 1) as f64)
-}
+    }
 }
 
 impl Distribution for Geometric {
@@ -259,7 +274,7 @@ impl Distribution for Geometric {
             None if x.is_nan() => f64::NAN,
             None => 0.0,
         }
-}
+    }
     fn cdf(&self, x: f64) -> f64 {
         if !self.valid() || x.is_nan() {
             return f64::NAN;
@@ -268,17 +283,19 @@ impl Distribution for Geometric {
             return 0.0;
         }
         1.0 - (1.0 - self.p).powf(x.floor())
-}
+    }
     fn mean(&self) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
- 1.0 / self.p }
+        1.0 / self.p
+    }
     fn variance(&self) -> f64 {
         if !self.valid() {
             return f64::NAN;
         }
- (1.0 - self.p) / (self.p * self.p) }
+        (1.0 - self.p) / (self.p * self.p)
+    }
     fn sample(&self, rng: &mut impl Rng) -> f64 {
         if !self.valid() {
             return f64::NAN;
@@ -289,7 +306,7 @@ impl Distribution for Geometric {
         // Inverse of the CDF; u is in (0, 1].
         let u: f64 = 1.0 - rng.gen::<f64>();
         (u.ln() / (-self.p).ln_1p()).floor() + 1.0
-}
+    }
     fn mgf(&self, t: f64) -> f64 {
         if !self.valid() {
             return f64::NAN;
@@ -300,7 +317,7 @@ impl Distribution for Geometric {
             return f64::INFINITY;
         }
         self.p * et / (1.0 - rest)
-}
+    }
 }
 
 /// Hypergeometric distribution.
@@ -317,7 +334,11 @@ impl Hypergeometric {
     }
 
     pub fn new(population: u64, successes: u64, draws: u64) -> Self {
-        Hypergeometric { population, successes, draws }
+        Hypergeometric {
+            population,
+            successes,
+            draws,
+        }
     }
 
     fn log_comb(n: u64, k: u64) -> f64 {
@@ -325,7 +346,7 @@ impl Hypergeometric {
             return f64::NEG_INFINITY;
         }
         log_gamma(n as f64 + 1.0) - log_gamma(k as f64 + 1.0) - log_gamma((n - k) as f64 + 1.0)
-}
+    }
 
     pub fn pmf(&self, k: u64) -> f64 {
         if !self.valid() {
@@ -338,7 +359,7 @@ impl Hypergeometric {
             + Self::log_comb(self.population - self.successes, self.draws - k);
         let den = Self::log_comb(self.population, self.draws);
         (num - den).exp()
-}
+    }
 }
 
 impl Distribution for Hypergeometric {
@@ -348,7 +369,7 @@ impl Distribution for Hypergeometric {
             None if x.is_nan() => f64::NAN,
             None => 0.0,
         }
-}
+    }
     fn cdf(&self, x: f64) -> f64 {
         if !self.valid() || x.is_nan() {
             return f64::NAN;
@@ -365,7 +386,7 @@ impl Distribution for Hypergeometric {
             return f64::NAN;
         }
         (0..=k).map(|i| self.pmf(i)).sum::<f64>().min(1.0)
-}
+    }
     fn mean(&self) -> f64 {
         if !self.valid() {
             return f64::NAN;
