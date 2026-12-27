@@ -1,7 +1,11 @@
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 
+/// Most steps one call may take.
+const MAX_STEPS: usize = 10_000_000;
+
 /// Metropolis-Hastings sampler.
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MetropolisHastings {
     /// Proposal standard deviation
@@ -21,6 +25,9 @@ impl MetropolisHastings {
     /// `log_target` is the log of the target density (up to a constant).
     /// `initial` is the starting value.
     /// `n_samples` is the number of samples to collect (after burn-in and thinning).
+    ///
+    /// Returns no samples and a NaN acceptance rate if the settings are not
+    /// usable or more than 10,000,000 steps would be needed.
     pub fn sample<F: Fn(f64) -> f64>(
         &self,
         log_target: F,
@@ -30,11 +37,27 @@ impl MetropolisHastings {
     ) -> MCMCResult {
         let mut current = initial;
         let mut current_log_p = log_target(current);
+        let steps = n_samples
+            .checked_mul(self.thin)
+            .and_then(|n| n.checked_add(self.burn_in));
+        let usable = self.thin > 0
+            && self.proposal_sigma > 0.0
+            && self.proposal_sigma.is_finite()
+            && initial.is_finite()
+            && current_log_p < f64::INFINITY
+            && steps.is_some_and(|n| n <= MAX_STEPS);
+        if !usable {
+            return MCMCResult {
+                samples: Vec::new(),
+                acceptance_rate: f64::NAN,
+                total_steps: 0,
+            };
+        }
         let mut samples = Vec::with_capacity(n_samples);
         let mut total_steps = 0usize;
         let mut accepted = 0usize;
 
-        let total_needed = self.burn_in + n_samples * self.thin;
+        let total_needed = steps.unwrap_or(0);
 
         for step in 0..=total_needed {
             // Propose
@@ -54,7 +77,7 @@ impl MetropolisHastings {
             total_steps += 1;
 
             // Collect after burn-in, with thinning
-            if step > self.burn_in && (step - self.burn_in) % self.thin == 0 {
+            if step > self.burn_in && (step - self.burn_in).is_multiple_of(self.thin) {
                 samples.push(current);
                 if samples.len() >= n_samples { break; }
             }
@@ -82,16 +105,22 @@ impl MCMCResult {
         self.samples.iter().sum::<f64>() / self.samples.len() as f64
     }
     pub fn variance(&self) -> f64 {
-        let m = self.mean();
         let n = self.samples.len();
+        if n < 2 {
+            return f64::NAN;
+        }
+        let m = self.mean();
         self.samples.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n - 1) as f64
-    }
+}
     pub fn quantile(&self, p: f64) -> f64 {
+        if self.samples.is_empty() || !(0.0..=1.0).contains(&p) {
+            return f64::NAN;
+        }
         let mut sorted = self.samples.clone();
-        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        sorted.sort_by(f64::total_cmp);
         let idx = (p * (sorted.len() - 1) as f64) as usize;
         sorted[idx.min(sorted.len() - 1)]
-    }
+}
 }
 
 /// Simple rand_distr wrapper for standard normal sampling.
@@ -100,7 +129,7 @@ mod rand_distr {
     pub struct StandardNormal;
     impl StandardNormal {
         pub fn sample(&self, rng: &mut impl Rng) -> f64 {
-            let u1: f64 = rng.gen();
+            let u1: f64 = 1.0 - rng.gen::<f64>();
             let u2: f64 = rng.gen();
             (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
         }

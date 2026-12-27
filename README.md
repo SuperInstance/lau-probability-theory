@@ -6,13 +6,13 @@ A Rust library for **probability theory** — discrete and continuous distributi
 
 This crate provides a comprehensive toolkit for probabilistic modeling and statistical inference:
 
-- **Discrete distributions** — Bernoulli, Binomial, Poisson, Geometric, Uniform, Hypergeometric
-- **Continuous distributions** — Normal, Exponential, Uniform, Gamma, Beta, Chi-squared, Student-t
-- **Distribution traits** — unified `Distribution` trait with PDF/PMF, CDF, mean, variance, sampling
-- **Limit theorems** — Law of Large Numbers (weak & strong), Central Limit Theorem verification
-- **Bayesian inference** — conjugate priors (Beta-Binomial, Normal-Normal), posterior updates, credible intervals, Bayesian model comparison
-- **Hypothesis testing** — Z-test, t-test, chi-squared test for proportions, with p-value computation
-- **MCMC** — Metropolis-Hastings sampler with configurable proposal, burn-in, thinning, and diagnostics
+- **Discrete distributions** — Bernoulli, Binomial, Poisson, Geometric, Hypergeometric
+- **Continuous distributions** — Normal, Exponential, Uniform, Gamma, Beta, plus the Chi-squared and Student-t CDFs
+- **Distribution traits** — unified `Distribution` trait with PDF/PMF, CDF, mean, variance, sampling, MGF
+- **Limit theorems** — Law of Large Numbers and Central Limit Theorem simulations
+- **Bayesian inference** — conjugate priors (Beta-Binomial, Normal-Normal, Gamma-Poisson), posterior updates, credible intervals
+- **Hypothesis testing** — Z-test, t-test, chi-squared goodness-of-fit test, with p-value computation
+- **MCMC** — Metropolis-Hastings sampler with configurable proposal, burn-in, thinning, and the acceptance rate
 - **Copulas** — Gaussian copula, Clayton copula, Independence copula, with CDF, sampling, and Kendall's tau
 - **Agent beliefs** — `BinaryBelief` (Beta posterior), `ContinuousBelief` (Normal posterior), `Decision` with expected-utility maximization
 
@@ -28,7 +28,7 @@ The agent belief system layers on top: an agent holds a belief (probability dist
 
 ```toml
 [dependencies]
-lau-probability-theory = "0.1"
+lau-probability-theory = "0.2"
 ```
 
 Requires **Rust 2021 edition**.
@@ -37,7 +37,6 @@ Requires **Rust 2021 edition**.
 
 | Crate | Purpose |
 |-------|---------|
-| `nalgebra` | Linear algebra (vectors, matrices) |
 | `serde` | Serialization of distributions and results |
 | `rand` / `rand_distr` | Random sampling |
 
@@ -73,8 +72,8 @@ let prior = BetaPosterior::new(1.0, 1.0);
 let posterior = prior.update(8, 2);
 
 // Posterior is Beta(9, 3)
-assert_eq!(posterior.alpha(), 9.0);
-assert_eq!(posterior.beta(), 3.0);
+assert_eq!(posterior.alpha, 9.0);
+assert_eq!(posterior.beta, 3.0);
 
 // 95% credible interval
 let (lower, upper) = posterior.credible_interval(0.95);
@@ -83,12 +82,12 @@ let (lower, upper) = posterior.credible_interval(0.95);
 ### Hypothesis testing
 
 ```rust
-use lau_probability_theory::hypothesis_testing::{z_test, HypothesisTest};
+use lau_probability_theory::hypothesis_testing::z_test;
 
 // Test if sample mean ≠ 100 with known σ=15, n=50, x̄=105
-let result = z_test(105.0, 100.0, 15.0, 50);
-assert!(result.reject_at(0.05)); // Reject H₀ at α=0.05
-let p_value = result.p_value();
+let result = z_test(105.0, 100.0, 15.0, 50, 0.05);
+assert!(result.reject_null); // Reject H₀ at α=0.05
+let p_value = result.p_value;
 ```
 
 ### MCMC sampling
@@ -155,7 +154,7 @@ let p_fast_beats_safe = decision.prob_i_beats_j(0, 1);
 
 | Trait | Methods |
 |-------|---------|
-| `Distribution` | `pdf(&self, x)`, `cdf(&self, x)`, `mean()`, `variance()`, `sample(&self, rng)` |
+| `Distribution` | `pdf(&self, x)`, `cdf(&self, x)`, `mean()`, `variance()`, `sample(&self, rng)`, `mgf(t)` |
 
 ### `discrete` — Discrete Distributions
 
@@ -165,7 +164,6 @@ let p_fast_beats_safe = decision.prob_i_beats_j(0, 1);
 | `Binomial` | `n, p` | {0, ..., n} |
 | `Poisson` | `λ` | {0, 1, 2, ...} |
 | `Geometric` | `p` | {1, 2, 3, ...} |
-| `DiscreteUniform` | `a, b` | {a, ..., b} |
 | `Hypergeometric` | `N, K, n` | {max(0, n+K-N), ..., min(K, n)} |
 
 ### `continuous` — Continuous Distributions
@@ -175,12 +173,10 @@ let p_fast_beats_safe = decision.prob_i_beats_j(0, 1);
 | `Normal` | `μ, σ` | Gaussian bell curve | Error function |
 | `Exponential` | `λ` | `λe^{-λx}` | `1 - e^{-λx}` |
 | `Uniform` | `a, b` | `1/(b-a)` | Step |
-| `Gamma` | `α, β` | `x^{α-1}e^{-x/β}` | Regularized incomplete gamma |
+| `Gamma` | `α, β` | `x^{α-1}e^{-βx}` (rate β) | Regularized incomplete gamma |
 | `Beta` | `α, β` | Power function on [0,1] | Regularized incomplete beta |
-| `ChiSquared` | `k` | Gamma(k/2, 2) | — |
-| `StudentT` | `ν` | Heavy-tailed bell | — |
 
-Plus: `standard_normal_cdf`, `standard_normal_inv` (inverse CDF / quantile).
+Plus: `standard_normal_cdf`, `standard_normal_inv` (inverse CDF / quantile), `chi2_cdf` and `t_cdf` (in `hypothesis_testing`). Invalid parameters give NaN.
 
 ### `bayesian` — Bayesian Inference
 
@@ -194,18 +190,19 @@ Plus: `standard_normal_cdf`, `standard_normal_inv` (inverse CDF / quantile).
 
 | Test | Function | Description |
 |------|----------|-------------|
-| Z-test | `z_test(x̄, μ₀, σ, n)` | Known variance, large sample |
-| t-test | `t_test(x̄, μ₀, s, n)` | Unknown variance, small sample |
-| Chi-squared | `chi_squared_test(observed, expected)` | Goodness of fit |
+| Z-test | `z_test(x̄, μ₀, σ, n, α)` | Known variance, large sample |
+| t-test | `t_test(x̄, s, μ₀, n, α)` | Unknown variance, small sample |
+| Chi-squared | `chi_squared_test(observed, expected, α)` | Goodness of fit |
 
-All return a `HypothesisTestResult` with `p_value()`, `reject_at(α)`, and `statistic()`.
+All return a `TestResult` with `statistic`, `p_value`, `reject_null` and `confidence_level`.
 
 ### `limit_theorems` — LLN & CLT
 
 | Function | Description |
 |----------|-------------|
-| `law_of_large_numbers` | Simulate sample means converging to `E[X]` |
-| `central_limit_theorem` | Show standardized means → N(0,1) |
+| `verify_lln` | Distance of the running mean from `E[X]` after each draw |
+| `verify_clt` | Summary of many sample means |
+| `ks_statistic`, `empirical_cdf` | Compare samples with a CDF |
 
 ### `mcmc` — Markov Chain Monte Carlo
 
@@ -238,7 +235,7 @@ The Beta-Binomial model: if the prior is `Beta(α, β)` and we observe `s` succe
 
 The Normal-Normal model: prior `N(μ₀, σ₀²)`, likelihood `N(x | μ, σ²)`, posterior `N(μ', σ'²)` where:
 
-```
+```text
 1/σ'² = 1/σ₀² + n/σ²
 μ' = σ'² · (μ₀/σ₀² + nx̄/σ²)
 ```
@@ -262,13 +259,13 @@ The Gaussian copula with correlation `ρ` captures linear dependence. The Clayto
 
 **Central Limit Theorem**: if `X₁, ..., Xₙ` are i.i.d. with mean `μ` and variance `σ²`, then:
 
-```
+```text
 √n · (X̄ - μ) / σ → N(0, 1)  as n → ∞
 ```
 
 **Bayes' theorem**: the posterior is proportional to the likelihood times the prior:
 
-```
+```text
 P(θ | data) ∝ P(data | θ) · P(θ)
 ```
 

@@ -44,8 +44,8 @@ impl BinaryBelief {
 
     /// Confidence level: 1 - uncertainty (normalized).
     pub fn confidence(&self) -> f64 {
-        1.0 - self.uncertainty() * 4.0 // Scale so variance 0.0625 → confidence 0.5
-    }
+        (1.0 - self.uncertainty() * 4.0).clamp(0.0, 1.0)
+}
 }
 
 /// Represents an agent's belief about a continuous quantity (e.g., "how long will this take?").
@@ -63,12 +63,17 @@ impl ContinuousBelief {
     }
 
     /// Update with new observation (known measurement noise sigma_likelihood).
-    pub fn observe(&mut self, value: f64, sigma_likelihood: f64) {
+    /// Returns false, and keeps the belief, if the update cannot be computed.
+    pub fn observe(&mut self, value: f64, sigma_likelihood: f64) -> bool {
         let data = vec![value];
         let post = normal_normal_update(self.mu, self.sigma, sigma_likelihood, &data);
+        if !(post.mu_post.is_finite() && post.sigma_post.is_finite()) {
+            return false;
+        }
         self.mu = post.mu_post;
         self.sigma = post.sigma_post;
         self.observations += 1;
+        true
     }
 
     /// Expected value.
@@ -96,6 +101,12 @@ pub struct DecisionOption {
     pub utility_std: f64,
 }
 
+impl Default for Decision {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Decision {
     pub fn new() -> Self { Decision { options: Vec::new() } }
 
@@ -108,19 +119,30 @@ impl Decision {
     }
 
     /// Choose the option with highest expected utility.
-    pub fn best_option(&self) -> &DecisionOption {
-        self.options.iter().max_by(|a, b| a.expected_utility.partial_cmp(&b.expected_utility).unwrap()).unwrap()
-    }
+    pub fn best_option(&self) -> Option<&DecisionOption> {
+        if self.options.iter().any(|o| o.expected_utility.is_nan()) {
+            return None;
+        }
+        self.options
+            .iter()
+            .max_by(|a, b| a.expected_utility.total_cmp(&b.expected_utility))
+}
 
     /// Probability that option i has higher utility than option j (normal approximation).
     pub fn prob_i_beats_j(&self, i: usize, j: usize) -> f64 {
-        let oi = &self.options[i];
-        let oj = &self.options[j];
+        let (Some(oi), Some(oj)) = (self.options.get(i), self.options.get(j)) else {
+            return f64::NAN;
+        };
         let diff_mean = oi.expected_utility - oj.expected_utility;
         let diff_std = (oi.utility_std.powi(2) + oj.utility_std.powi(2)).sqrt();
-        if diff_std < 1e-10 { return if diff_mean > 0.0 { 1.0 } else { 0.0 }; }
+        if diff_mean.is_nan() || diff_std.is_nan() {
+            return f64::NAN;
+        }
+        if diff_std < 1e-10 {
+            return if diff_mean > 0.0 { 1.0 } else { 0.0 };
+        }
         crate::continuous::standard_normal_cdf(diff_mean / diff_std)
-    }
+}
 }
 
 #[cfg(test)]
@@ -168,7 +190,7 @@ mod tests {
         decision.add_option("A", 5.0, 1.0);
         decision.add_option("B", 8.0, 2.0);
         decision.add_option("C", 3.0, 0.5);
-        assert_eq!(decision.best_option().label, "B");
+        assert_eq!(decision.best_option().unwrap().label, "B");
     }
 
     #[test]

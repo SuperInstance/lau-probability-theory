@@ -7,3 +7,7 @@ pub mod hypothesis_testing;
 pub mod copulas;
 pub mod mcmc;
 pub mod application;
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;
