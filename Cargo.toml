@@ -1,4 +1,6 @@
 [package]
+readme = "README.md"
+documentation = "https://docs.rs/lau-probability-theory"
 name = "lau-probability-theory"
 version = "0.2.0"
 exclude = ["AGENT.md", "memory/"]

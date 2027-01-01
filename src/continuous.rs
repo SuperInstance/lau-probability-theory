@@ -2,7 +2,7 @@ use crate::distributions::Distribution;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 
-/// Continuous Uniform distribution on [a, b].
+/// Continuous Uniform distribution on \[a, b\].
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Uniform {
     pub a: f64,
@@ -405,19 +405,19 @@ pub fn log_gamma(x: f64) -> f64 {
     let z = x - 1.0;
     let g = 7.0;
     let coef = [
-        0.99999999999980993,
+        0.999_999_999_999_809_9,
         676.5203681218851,
         -1259.1392167224028,
-        771.32342877765313,
-        -176.61502916214059,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
         12.507343278686905,
         -0.13857109526572012,
-        9.9843695780195716e-6,
+        9.984_369_578_019_572e-6,
         1.5056327351493116e-7,
     ];
     let mut s = coef[0];
-    for i in 1..coef.len() {
-        s += coef[i] / (z + i as f64);
+    for (i, c) in coef.iter().enumerate().skip(1) {
+        s += c / (z + i as f64);
     }
     let t = z + g + 0.5;
     0.5 * (2.0 * std::f64::consts::PI).ln() + (z + 0.5) * t.ln() - t + s.ln()

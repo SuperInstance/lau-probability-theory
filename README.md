@@ -1,280 +1,204 @@
 # lau-probability-theory
 
-A Rust library for **probability theory** — discrete and continuous distributions, limit theorems, Bayesian inference, hypothesis testing, MCMC sampling, copulas, and agent belief modeling.
-
-## What This Does
-
-This crate provides a comprehensive toolkit for probabilistic modeling and statistical inference:
-
-- **Discrete distributions** — Bernoulli, Binomial, Poisson, Geometric, Hypergeometric
-- **Continuous distributions** — Normal, Exponential, Uniform, Gamma, Beta, plus the Chi-squared and Student-t CDFs
-- **Distribution traits** — unified `Distribution` trait with PDF/PMF, CDF, mean, variance, sampling, MGF
-- **Limit theorems** — Law of Large Numbers and Central Limit Theorem simulations
-- **Bayesian inference** — conjugate priors (Beta-Binomial, Normal-Normal, Gamma-Poisson), posterior updates, credible intervals
-- **Hypothesis testing** — Z-test, t-test, chi-squared goodness-of-fit test, with p-value computation
-- **MCMC** — Metropolis-Hastings sampler with configurable proposal, burn-in, thinning, and the acceptance rate
-- **Copulas** — Gaussian copula, Clayton copula, Independence copula, with CDF, sampling, and Kendall's tau
-- **Agent beliefs** — `BinaryBelief` (Beta posterior), `ContinuousBelief` (Normal posterior), `Decision` with expected-utility maximization
-
-## Key Idea
-
-Probability is the mathematical language of uncertainty. This library treats distributions as first-class objects that implement a common `Distribution` trait — every distribution knows its density, cumulative function, moments, and can generate random samples.
-
-The Bayesian modules implement the **conjugate prior** pattern: observing data updates a prior distribution into a posterior of the same family, in closed form. This enables real-time belief tracking without approximate inference.
-
-The agent belief system layers on top: an agent holds a belief (probability distribution over an unknown quantity), updates it with observations, and makes decisions by maximizing expected utility under its posterior.
-
-## Install
+Classical probability as computable objects: discrete and continuous
+distributions behind one trait, conjugate Bayesian updates, z/t/chi-squared
+tests, Gaussian and Clayton copulas, Metropolis–Hastings sampling, and
+simulation checks of the limit theorems. Approximations are named as
+approximations, with their error sources stated.
 
 ```toml
 [dependencies]
 lau-probability-theory = "0.2"
 ```
 
-Requires **Rust 2021 edition**.
+## Why it exists
 
-### Dependencies
+What does this distribution predict, what should I believe after seeing
+data, and is this sample consistent with that hypothesis — computed
+from formulas, not looked up in tables? The negative space: no
+multivariate distributions beyond two copulas, no automatic
+differentiation, no Hamiltonian Monte Carlo, and no time-series models.
+For entropy/channel
+quantities use
+[lau-information-theory](https://github.com/SuperInstance/lau-information-theory);
+for descriptive statistics use
+[flux-census](https://github.com/SuperInstance/flux-census). Production
+statistical work should prefer a maintained crate such as `statrs`;
+this crate's value is a small, readable, formula-level implementation
+for agent systems.
 
-| Crate | Purpose |
-|-------|---------|
-| `serde` | Serialization of distributions and results |
-| `rand` / `rand_distr` | Random sampling |
+Corrections in the 0.2 line: the Beta, Binomial, t and incomplete gamma
+values are correct (they were wrong before, and are now pinned against
+numerical integration); a large chi-squared statistic is rejected
+instead of returning p = 1; the Gaussian copula CDF, the Uniform MGF and
+the end-point probability masses are correct; no constructor panics and
+no method silently answers with a number — invalid parameters and
+invalid input give NaN, or no samples, instead of a wrong number, a
+panic or an endless loop; `chi_squared_test` requires the observed and
+expected totals to agree (a test that used different totals was
+corrected); `standard_normal_inv` returns NaN outside [0, 1] instead
+of panicking; the t CDF is the exact regularised-beta form for every df
+up to 1e7 rather than switching to the normal above df = 30; and
+`SampleStats::from_samples` of an empty sample is NaN rather than
+zeros. Two breaking changes: `ContinuousBelief::observe` returns
+`bool` and keeps the belief when it cannot update, and
+`Decision::best_option` returns `Option` and refuses a NaN utility.
+The unused `nalgebra` dependency was removed.
 
-## Quick Start
+## Theory
 
-### Working with distributions
+**Distributions.** `Distribution` trait: `pdf` (density or mass),
+`cdf`, `mean`, `variance`, `sample(&mut rng)`, `mgf`. Discrete:
+`Bernoulli`, `Binomial`, `Poisson`, `Geometric` (trials until first
+success, support $\{1,2,\dots\}$), `Hypergeometric`. Continuous:
+`Uniform`, `Normal`, `Exponential`, `Gamma` (shape/rate), `Beta`.
+Every constructor stores its parameters without panicking; the
+distribution's own methods validate them and answer NaN when the
+parameters are out of range (a non-positive scale or rate, a
+non-positive shape, a non-finite parameter, a NaN argument). Special
+functions are implemented in-crate: Lanczos log-gamma,
+regularised incomplete gamma/beta by series, normal CDF via the
+Abramowitz–Stegun erf approximation (absolute error ≲ $1.5\times10^{-7}$
+in erf, so CDF values are good to about 7 decimal digits, not machine
+precision), inverse normal CDF by the Abramowitz–Stegun rational
+approximation (error ≲ $4.5\times10^{-4}$ — adequate for quantiles to
+3 decimals, not for tail work). `SampleStats::from_samples` uses the
+sample variance (÷(n−1)), unlike flux-census's population variance,
+and answers NaN for an empty sample.
+
+**Bayesian updates (conjugate only).** Normal–normal:
+posterior precision adds, $\sigma_{post}^{-2} = \sigma_{prior}^{-2} +
+n\sigma_{like}^{-2}$, mean precision-weighted. Beta–binomial:
+$\text{Beta}(\alpha,\beta)$ with $s$ successes out of $n$ trials
+becomes $\text{Beta}(\alpha+s, \beta+n-s)$; `predictive_success` is
+the posterior mean $\alpha/(\alpha+\beta)$. Gamma–Poisson similarly.
+Credible intervals invert the Beta CDF numerically. Non-conjugate
+posteriors are the MCMC module's job, not these types'.
+
+**Tests.** Two-sided throughout. `z_test`: known $\sigma$,
+$z = (\bar x-\mu_0)/(\sigma/\sqrt n)$, $p = 2(1-\Phi(|z|))$.
+`t_test`: unknown $\sigma$, df $= n-1$; the t CDF is the exact
+regularised-beta form for every df up to 1e7 and the normal above
+1e7, where the two agree to within rounding.
+`chi_squared_test`: $\sum (o-e)^2/e$ with df $=$ categories $-1$ (no
+fitted-parameter adjustment); the observed and expected totals must
+agree, and a length mismatch, a non-positive expected count, a
+non-finite entry or disagreeing totals make the statistic and the
+p-value NaN rather than panicking or dividing by zero.
+`reject_null` is $p < \alpha$; `confidence_level` reports
+$1-\alpha$. No multiple-comparison correction anywhere.
+
+**Copulas.** Gaussian (correlation $\rho$, Kendall
+$\tau = \frac2\pi\arcsin\rho$), Clayton ($\theta \ge -1$,
+$\tau = \theta/(\theta+2)$), independence. CDFs and sampling; no
+density, no fitting to data. An out-of-range correlation or parameter
+gives NaN.
+
+**MCMC.** `MetropolisHastings`: random-walk proposals
+$N(x, \sigma_{prop}^2)$ against a caller-supplied log-density,
+burn-in and thinning, acceptance-rate reporting, mean/variance/quantile
+of retained samples. One chain, no adaptation, no convergence
+diagnostics (no $\hat R$, no ESS): a badly scaled proposal silently
+produces a badly mixed chain. The caller owns that judgement. A
+thinning of zero yields no retained samples rather than dividing by
+zero.
+
+**Limit theorems.** `verify_clt`/`verify_lln` are simulations: sample
+means from a distribution with a caller RNG and summarise. They
+demonstrate, they do not prove; results vary with the RNG.
+`ks_statistic` is the supremum distance between empirical and model CDF.
+
+## Worked example
+
+Beta(2,2) prior, 6 successes out of 8 trials → Beta(8,4): mean $2/3$,
+variance $32/(144\cdot13) \approx 0.01709$.
 
 ```rust
+use lau_probability_theory::bayesian::beta_binomial_update;
 use lau_probability_theory::continuous::Normal;
 use lau_probability_theory::distributions::Distribution;
-
-let normal = Normal::new(0.0, 1.0); // μ=0, σ=1
-assert_eq!(normal.mean(), 0.0);
-assert_eq!(normal.variance(), 1.0);
-
-let pdf_at_zero = normal.pdf(0.0);   // ≈ 0.3989
-let cdf_at_zero = normal.cdf(0.0);   // = 0.5
-
-// Sample from the distribution
-use rand::thread_rng;
-let sample: f64 = normal.sample(&mut thread_rng());
-```
-
-### Bayesian inference
-
-```rust
-use lau_probability_theory::bayesian::BetaPosterior;
-
-// Start with uniform prior: Beta(1, 1)
-let prior = BetaPosterior::new(1.0, 1.0);
-
-// Observe 8 successes, 2 failures
-let posterior = prior.update(8, 2);
-
-// Posterior is Beta(9, 3)
-assert_eq!(posterior.alpha, 9.0);
-assert_eq!(posterior.beta, 3.0);
-
-// 95% credible interval
-let (lower, upper) = posterior.credible_interval(0.95);
-```
-
-### Hypothesis testing
-
-```rust
 use lau_probability_theory::hypothesis_testing::z_test;
 
-// Test if sample mean ≠ 100 with known σ=15, n=50, x̄=105
-let result = z_test(105.0, 100.0, 15.0, 50, 0.05);
-assert!(result.reject_null); // Reject H₀ at α=0.05
-let p_value = result.p_value;
+let post = beta_binomial_update(2.0, 2.0, 6, 8);
+assert!((post.mean() - 2.0 / 3.0).abs() < 1e-12);
+assert!((post.variance() - 32.0 / (144.0 * 13.0)).abs() < 1e-12);
+
+let n = Normal::new(0.0, 1.0);
+assert!((n.cdf(0.0) - 0.5).abs() < 1e-7);
+assert!((n.pdf(0.0) - 0.3989422804014327).abs() < 1e-12);
+
+let r = z_test(105.0, 100.0, 15.0, 100, 0.05); // z = 5/1.5 = 3.33
+assert!((r.statistic - 10.0 / 3.0).abs() < 1e-12);
+assert!(r.reject_null && r.p_value < 0.001);
 ```
 
-### MCMC sampling
+## API guide
 
-```rust
-use lau_probability_theory::mcmc::MetropolisHastings;
-use rand::SeedableRng;
-use rand::rngs::StdRng;
+Modules: `distributions` (trait, `SampleStats`), `discrete`,
+`continuous` (incl. special functions), `bayesian`,
+`hypothesis_testing`, `copulas`, `mcmc`, `limit_theorems`,
+`application` (belief/decision helpers). Items are **not** re-exported
+at the crate root; import by module path.
 
-let mut rng = StdRng::seed_from_u64(42);
+Failure modes: no constructor panics. A distribution whose parameters
+are out of range answers NaN from `pdf`/`cdf`/`mean`/`variance`/
+`mgf`; `standard_normal_inv` answers NaN outside $[0,1]$ and ±∞ at
+the endpoints; `chi_squared_test` answers a NaN statistic and p-value
+for a length mismatch, a non-positive expected count, a non-finite
+entry or disagreeing totals; `beta_binomial_update` answers a NaN
+posterior when successes exceed trials; `Decision::best_option` is
+`None` when any option has a NaN utility. Sampling takes
+`&mut impl rand::Rng`; reproducibility is the caller's seeding
+responsibility.
 
-// Sample from a bimodal target: log density of mixture
-let log_target = |x: f64| {
-    let a = -0.5 * (x - 2.0).powi(2);
-    let b = -0.5 * (x + 2.0).powi(2);
-    (a.exp() + b.exp()).ln()
-};
+## Honest limitations
 
-let mh = MetropolisHastings::new(1.5, 5000, 3); // σ=1.5, burn-in=5000, thin=3
-let result = mh.sample(log_target, 0.0, 10000, &mut rng);
-println!("Mean: {:.3}", result.mean());
-println!("Acceptance rate: {:.1}%", result.acceptance_rate * 100.0);
-```
+- Approximation errors as stated in Theory; do not use the inverse
+  normal CDF for extreme-tail quantiles.
+- Series expansions for incomplete gamma/beta converge slowly for large
+  parameters; accuracy degrades before it fails loudly.
+- MCMC is a teaching-grade single chain.
+- No multivariate normal, no regression, no survival analysis.
+- A NaN answer means "not defined for these arguments", not "the
+  computation failed"; check finiteness where it matters.
 
-### Copulas
+## Not this? Look next
 
-```rust
-use lau_probability_theory::copulas::GaussianCopula;
-use rand::thread_rng;
+- Need entropy, mutual information, channel capacity? Use
+  [lau-information-theory](https://github.com/SuperInstance/lau-information-theory).
+- Need a trust score table rather than a posterior? Use
+  [flux-trust](https://github.com/SuperInstance/flux-trust) — and note
+  its update is additive, not Bayesian, whatever older docs said.
+- Need matrix decompositions for a covariance? Use
+  [lau-matrix-analysis](https://github.com/SuperInstance/lau-matrix-analysis).
 
-// Model dependence with ρ = 0.7
-let copula = GaussianCopula::new(0.7);
-let (u, v) = copula.sample(&mut thread_rng());
+## Goes with
 
-// Kendall's tau
-let tau = copula.kendall_tau(); // = (2/π)arcsin(ρ)
-```
+Recipe: prior belief (`BetaPosterior`) → observations → posterior mean
+as a gate input for [flux-trust](https://github.com/SuperInstance/flux-trust)
+or [plato-deadband](https://github.com/SuperInstance/plato-deadband)
+channel confidence; sample summaries via `SampleStats` feed
+[flux-census](https://github.com/SuperInstance/flux-census) populations.
+Handoff types: `f64` parameters, `&mut impl Rng` for sampling.
 
-### Agent beliefs & decisions
+## Help improve / expand
 
-```rust
-use lau_probability_theory::application::{BinaryBelief, Decision};
+- Add `try_new` variants that return a typed error for an
+  out-of-range parameter; the NaN answers stay as they are.
+- Replace the df>1e7 normal switch in `t_cdf` with the beta form for
+  all df; done when $p$-values are continuous across the switch in a
+  test.
+- A distribution whose `cdf` is not monotone on a sweep falsifies its
+  implementation — submit the parameters and points.
 
-// Track belief about task success
-let mut belief = BinaryBelief::uninformative("deploy_success");
-belief.observe(true);  // success
-belief.observe(true);
-belief.observe(false); // failure
+## References
 
-println!("P(success) = {:.2}", belief.expected_probability());
+- Casella, G. & Berger, R. L. (2002). *Statistical Inference*, 2nd ed.
+  Duxbury.
+- Gelman, A. et al. (2013). *Bayesian Data Analysis*, 3rd ed. CRC.
+  (Conjugate updates; MCMC caveats.)
+- Abramowitz, M. & Stegun, I. A. (1964). *Handbook of Mathematical
+  Functions*, §7.1, §26.2. (erf and inverse-normal approximations.)
+- Nelsen, R. B. (2006). *An Introduction to Copulas*, 2nd ed. Springer.
 
-// Choose between options with uncertain utilities
-let mut decision = Decision::new();
-decision.add_option("FastDeploy", 8.0, 3.0);
-decision.add_option("SafeDeploy", 6.0, 1.0);
-
-let best = decision.best_option();
-let p_fast_beats_safe = decision.prob_i_beats_j(0, 1);
-```
-
-## API Reference
-
-### `distributions` — Core Traits
-
-| Trait | Methods |
-|-------|---------|
-| `Distribution` | `pdf(&self, x)`, `cdf(&self, x)`, `mean()`, `variance()`, `sample(&self, rng)`, `mgf(t)` |
-
-### `discrete` — Discrete Distributions
-
-| Distribution | Parameters | Support |
-|-------------|-----------|---------|
-| `Bernoulli` | `p` | {0, 1} |
-| `Binomial` | `n, p` | {0, ..., n} |
-| `Poisson` | `λ` | {0, 1, 2, ...} |
-| `Geometric` | `p` | {1, 2, 3, ...} |
-| `Hypergeometric` | `N, K, n` | {max(0, n+K-N), ..., min(K, n)} |
-
-### `continuous` — Continuous Distributions
-
-| Distribution | Parameters | PDF | CDF |
-|-------------|-----------|-----|-----|
-| `Normal` | `μ, σ` | Gaussian bell curve | Error function |
-| `Exponential` | `λ` | `λe^{-λx}` | `1 - e^{-λx}` |
-| `Uniform` | `a, b` | `1/(b-a)` | Step |
-| `Gamma` | `α, β` | `x^{α-1}e^{-βx}` (rate β) | Regularized incomplete gamma |
-| `Beta` | `α, β` | Power function on [0,1] | Regularized incomplete beta |
-
-Plus: `standard_normal_cdf`, `standard_normal_inv` (inverse CDF / quantile), `chi2_cdf` and `t_cdf` (in `hypothesis_testing`). Invalid parameters give NaN.
-
-### `bayesian` — Bayesian Inference
-
-| Item | Description |
-|------|-------------|
-| `BetaPosterior` | Beta-Binomial conjugate model with `update(successes, failures)`, `mean()`, `credible_interval()` |
-| `normal_normal_update` | Normal-Normal conjugate update: returns posterior `(μ', σ')` |
-| `normal_credible_interval` | Credible interval for Normal posterior |
-
-### `hypothesis_testing` — Statistical Tests
-
-| Test | Function | Description |
-|------|----------|-------------|
-| Z-test | `z_test(x̄, μ₀, σ, n, α)` | Known variance, large sample |
-| t-test | `t_test(x̄, s, μ₀, n, α)` | Unknown variance, small sample |
-| Chi-squared | `chi_squared_test(observed, expected, α)` | Goodness of fit |
-
-All return a `TestResult` with `statistic`, `p_value`, `reject_null` and `confidence_level`.
-
-### `limit_theorems` — LLN & CLT
-
-| Function | Description |
-|----------|-------------|
-| `verify_lln` | Distance of the running mean from `E[X]` after each draw |
-| `verify_clt` | Summary of many sample means |
-| `ks_statistic`, `empirical_cdf` | Compare samples with a CDF |
-
-### `mcmc` — Markov Chain Monte Carlo
-
-| Item | Description |
-|------|-------------|
-| `MetropolisHastings` | Configurable `proposal_sigma`, `burn_in`, `thin` |
-| `MCMCResult` | `samples`, `acceptance_rate`, `total_steps`, `mean()`, `variance()`, `quantile()` |
-
-### `copulas` — Dependence Modeling
-
-| Copula | Parameters | Methods |
-|--------|-----------|---------|
-| `GaussianCopula` | `ρ ∈ [-1, 1]` | `cdf(u, v)`, `sample(rng)`, `kendall_tau()` |
-| `ClaytonCopula` | `θ ≥ -1` | Same interface |
-| `IndependenceCopula` | — | `C(u,v) = uv` |
-
-### `application` — Agent Beliefs
-
-| Item | Description |
-|------|-------------|
-| `BinaryBelief` | Beta-posterior tracker for binary outcomes: `observe(bool)`, `expected_probability()`, `uncertainty()`, `credible_interval_95()` |
-| `ContinuousBelief` | Normal-posterior tracker for continuous quantities |
-| `Decision` | Expected-utility maximization over uncertain options, `prob_i_beats_j()` for pairwise comparisons |
-
-## How It Works
-
-### Conjugate priors
-
-The Beta-Binomial model: if the prior is `Beta(α, β)` and we observe `s` successes and `f` failures, the posterior is `Beta(α + s, β + f)`. No integration required — just addition.
-
-The Normal-Normal model: prior `N(μ₀, σ₀²)`, likelihood `N(x | μ, σ²)`, posterior `N(μ', σ'²)` where:
-
-```text
-1/σ'² = 1/σ₀² + n/σ²
-μ' = σ'² · (μ₀/σ₀² + nx̄/σ²)
-```
-
-### Metropolis-Hastings
-
-At each step:
-1. Propose `x' = x + ε`, where `ε ~ N(0, σ²)`
-2. Compute acceptance ratio `α = p(x') / p(x)` (in log space)
-3. Accept if `α ≥ 1` or with probability `α` otherwise
-
-Burn-in discards early samples before the chain reaches stationarity. Thinning reduces autocorrelation by keeping every k-th sample.
-
-### Copulas
-
-A copula `C: [0,1]² → [0,1]` decouples marginal distributions from the dependence structure via Sklar's theorem: any joint distribution `F(x,y)` can be written as `C(F₁(x), F₂(y))`.
-
-The Gaussian copula with correlation `ρ` captures linear dependence. The Clayton copula with parameter `θ` captures asymmetric lower-tail dependence. Kendall's tau provides a rank-based dependence measure: for Gaussian, `τ = (2/π)arcsin(ρ)`.
-
-## The Math
-
-**Central Limit Theorem**: if `X₁, ..., Xₙ` are i.i.d. with mean `μ` and variance `σ²`, then:
-
-```text
-√n · (X̄ - μ) / σ → N(0, 1)  as n → ∞
-```
-
-**Bayes' theorem**: the posterior is proportional to the likelihood times the prior:
-
-```text
-P(θ | data) ∝ P(data | θ) · P(θ)
-```
-
-For conjugate families, the normalization constant is known analytically.
-
-**Metropolis-Hastings** targets a distribution `π(x)` by constructing a Markov chain whose stationary distribution is `π`. The acceptance probability ensures **detailed balance**: `π(x)P(x→x') = π(x')P(x'→x)`.
-
-**Copulas and Sklar's theorem**: for any continuous joint CDF `F` with marginals `F₁, F₂`, there exists a unique copula `C` such that `F(x,y) = C(F₁(x), F₂(y))`.
-
-## License
-
-MIT
+MIT. Dependencies: `rand`, `rand_distr`, `serde`.
