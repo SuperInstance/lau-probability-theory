@@ -1,4 +1,4 @@
-use crate::continuous::{beta_fn, standard_normal_inv};
+use crate::continuous::standard_normal_inv;
 use serde::{Deserialize, Serialize};
 
 /// Conjugate prior result for Normal-Normal model (known variance).
@@ -16,14 +16,29 @@ pub fn normal_normal_update(
     sigma_likelihood: f64,
     data: &[f64],
 ) -> NormalPosterior {
+    let known = mu_prior.is_finite()
+        && sigma_prior > 0.0
+        && sigma_likelihood > 0.0
+        && data.iter().all(|x| x.is_finite());
+    if !known {
+        return NormalPosterior {
+            mu_post: f64::NAN,
+            sigma_post: f64::NAN,
+        };
+    }
+    // No data: the posterior is the prior.
+    if data.is_empty() {
+        return NormalPosterior {
+            mu_post: mu_prior,
+            sigma_post: sigma_prior,
+        };
+    }
     let n = data.len() as f64;
     let x_bar = data.iter().sum::<f64>() / n;
     let var_prior = sigma_prior * sigma_prior;
     let var_lik = sigma_likelihood * sigma_likelihood / n;
-
     let var_post = 1.0 / (1.0 / var_prior + 1.0 / var_lik);
     let mu_post = var_post * (mu_prior / var_prior + x_bar / var_lik);
-
     NormalPosterior {
         mu_post,
         sigma_post: var_post.sqrt(),
@@ -55,7 +70,12 @@ impl BetaPosterior {
 
     /// Credible interval (equal-tailed).
     pub fn credible_interval(&self, level: f64) -> (f64, f64) {
-        let alpha = (1.0 - level) / 2.0;
+        // A level outside 0..=1 has no interval.
+        let alpha = if (0.0..=1.0).contains(&level) {
+            (1.0 - level) / 2.0
+        } else {
+            f64::NAN
+        };
         let lower = beta_quantile(alpha, self.alpha, self.beta);
         let upper = beta_quantile(1.0 - alpha, self.alpha, self.beta);
         (lower, upper)
@@ -82,9 +102,14 @@ pub fn beta_binomial_update(
     successes: u64,
     trials: u64,
 ) -> BetaPosterior {
+    let failures = trials.checked_sub(successes).map_or(f64::NAN, |f| f as f64);
     BetaPosterior {
-        alpha: alpha_prior + successes as f64,
-        beta: beta_prior + (trials - successes) as f64,
+        alpha: if failures.is_nan() {
+            f64::NAN
+        } else {
+            alpha_prior + successes as f64
+        },
+        beta: beta_prior + failures,
     }
 }
 
@@ -106,7 +131,9 @@ impl GammaPosterior {
 
 /// Gamma-Poisson update: Gamma(shape, rate) prior + Poisson data.
 pub fn gamma_poisson_update(shape_prior: f64, rate_prior: f64, data: &[f64]) -> GammaPosterior {
-    let sum: f64 = data.iter().sum();
+    // Poisson data are counts.
+    let counts = data.iter().all(|&x| x >= 0.0 && x.fract() == 0.0);
+    let sum: f64 = if counts { data.iter().sum() } else { f64::NAN };
     let n = data.len() as f64;
     GammaPosterior {
         shape: shape_prior + sum,
@@ -116,34 +143,41 @@ pub fn gamma_poisson_update(shape_prior: f64, rate_prior: f64, data: &[f64]) -> 
 
 /// Approximate Beta quantile via bisection.
 pub fn beta_quantile(p: f64, a: f64, b: f64) -> f64 {
-    if p <= 0.0 {
+    if !(0.0..=1.0).contains(&p) || !(a > 0.0 && b > 0.0 && a.is_finite() && b.is_finite()) {
+        return f64::NAN;
+    }
+    if p == 0.0 {
         return 0.0;
     }
-    if p >= 1.0 {
+    if p == 1.0 {
         return 1.0;
     }
-    let _beta_val = beta_fn(a, b);
-    let beta_cdf = |x: f64| -> f64 { crate::continuous::regularized_beta(x, a, b) };
-    let mut lo = 0.0;
-    let mut hi = 1.0;
-    for _ in 0..100 {
-        let mid = (lo + hi) / 2.0;
-        let cdf_mid = beta_cdf(mid);
-        if (cdf_mid - p).abs() < 1e-8 {
-            return mid;
+    let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
+    for _ in 0..1100 {
+        let mid = lo + (hi - lo) / 2.0;
+        if mid <= lo || mid >= hi {
+            break;
         }
-        if cdf_mid < p {
+        let cdf = crate::continuous::regularized_beta(mid, a, b);
+        if cdf.is_nan() {
+            return f64::NAN;
+        }
+        if cdf < p {
             lo = mid;
         } else {
             hi = mid;
         }
     }
-    (lo + hi) / 2.0
+    lo + (hi - lo) / 2.0
 }
 
 /// Normal posterior credible interval.
 pub fn normal_credible_interval(mu: f64, sigma: f64, level: f64) -> (f64, f64) {
-    let alpha = (1.0 - level) / 2.0;
+    let alpha = if (0.0..=1.0).contains(&level) && sigma >= 0.0 {
+        (1.0 - level) / 2.0
+    } else {
+        f64::NAN
+    };
     let z = standard_normal_inv(1.0 - alpha);
     (mu - z * sigma, mu + z * sigma)
 }

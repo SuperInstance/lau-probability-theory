@@ -1,4 +1,4 @@
-use crate::continuous::standard_normal_cdf;
+use crate::continuous::{incomplete_gamma, standard_normal_cdf};
 use serde::{Deserialize, Serialize};
 
 /// Result of a hypothesis test.
@@ -13,12 +13,17 @@ pub struct TestResult {
 /// One-sample z-test (known variance).
 pub fn z_test(sample_mean: f64, mu_0: f64, sigma: f64, n: usize, alpha: f64) -> TestResult {
     let se = sigma / (n as f64).sqrt();
-    let z = (sample_mean - mu_0) / se;
-    let p_value = 2.0 * (1.0 - standard_normal_cdf(z.abs()));
+    let known = n > 0 && sigma > 0.0 && se.is_finite();
+    let z = if known {
+        (sample_mean - mu_0) / se
+    } else {
+        f64::NAN
+    };
+    let p_value = 2.0 * standard_normal_cdf(-z.abs());
     TestResult {
         statistic: z,
         p_value,
-        reject_null: p_value < alpha,
+        reject_null: p_value < alpha && alpha > 0.0 && alpha < 1.0,
         confidence_level: 1.0 - alpha,
     }
 }
@@ -26,31 +31,51 @@ pub fn z_test(sample_mean: f64, mu_0: f64, sigma: f64, n: usize, alpha: f64) -> 
 /// One-sample t-test (unknown variance).
 pub fn t_test(sample_mean: f64, sample_std: f64, mu_0: f64, n: usize, alpha: f64) -> TestResult {
     let se = sample_std / (n as f64).sqrt();
-    let t = (sample_mean - mu_0) / se;
-    let df = (n - 1) as f64;
-    let p_value = 2.0 * (1.0 - t_cdf(t.abs(), df));
+    let known = n > 1 && sample_std > 0.0 && se.is_finite();
+    let t = if known {
+        (sample_mean - mu_0) / se
+    } else {
+        f64::NAN
+    };
+    let df = n.saturating_sub(1) as f64;
+    let p_value = 2.0 * t_cdf(-t.abs(), df);
     TestResult {
         statistic: t,
         p_value,
-        reject_null: p_value < alpha,
+        reject_null: p_value < alpha && alpha > 0.0 && alpha < 1.0,
         confidence_level: 1.0 - alpha,
     }
 }
 
 /// Chi-squared goodness-of-fit test.
 pub fn chi_squared_test(observed: &[f64], expected: &[f64], alpha: f64) -> TestResult {
-    assert_eq!(observed.len(), expected.len());
-    let chi2: f64 = observed
-        .iter()
-        .zip(expected.iter())
-        .map(|(o, e)| (o - e).powi(2) / e)
-        .sum();
-    let df = observed.len() as f64 - 1.0;
-    let p_value = 1.0 - chi2_cdf(chi2, df);
+    let total_o: f64 = observed.iter().sum();
+    let total_e: f64 = expected.iter().sum();
+    // Goodness of fit: same categories, same total.
+    let usable = observed.len() == expected.len()
+        && observed.len() > 1
+        && observed.iter().all(|&o| o >= 0.0 && o.is_finite())
+        && expected.iter().all(|&e| e > 0.0 && e.is_finite())
+        && (total_o - total_e).abs() <= 1e-6 * total_e;
+    let chi2: f64 = if usable {
+        observed
+            .iter()
+            .zip(expected.iter())
+            .map(|(o, e)| (o - e).powi(2) / e)
+            .sum()
+    } else {
+        f64::NAN
+    };
+    let df = observed.len().saturating_sub(1) as f64;
+    let p_value = if usable {
+        incomplete_gamma(df / 2.0, chi2 / 2.0).1
+    } else {
+        f64::NAN
+    };
     TestResult {
         statistic: chi2,
         p_value,
-        reject_null: p_value < alpha,
+        reject_null: p_value < alpha && alpha > 0.0 && alpha < 1.0,
         confidence_level: 1.0 - alpha,
     }
 }
@@ -58,22 +83,22 @@ pub fn chi_squared_test(observed: &[f64], expected: &[f64], alpha: f64) -> TestR
 /// Chi-squared CDF using regularized gamma function.
 /// P(chi2; k) = regularized_gamma_p(k/2, x/2)
 pub fn chi2_cdf(x: f64, df: f64) -> f64 {
-    if x <= 0.0 {
-        return 0.0;
+    if df.is_nan() || df <= 0.0 || x.is_nan() {
+        return f64::NAN;
     }
     crate::continuous::regularized_gamma_p(df / 2.0, x / 2.0)
 }
 
 /// Approximate t-distribution CDF using normal approximation for large df.
 pub fn t_cdf(t: f64, df: f64) -> f64 {
-    // Use the approximation: t_cdf ≈ normal_cdf for large df
-    // For small df, use a more careful approximation
-    if df > 30.0 {
+    if t.is_nan() || df.is_nan() || df <= 0.0 {
+        return f64::NAN;
+    }
+    // Beyond this the t distribution is the normal to within rounding.
+    if df > 1e7 {
         return standard_normal_cdf(t);
     }
-    // Hill's approximation
-    let x = df / (df + t * t);
-    let p = 0.5 * regularized_beta(x, df / 2.0, 0.5);
+    let p = 0.5 * regularized_beta(df / (df + t * t), df / 2.0, 0.5);
     if t >= 0.0 {
         1.0 - p
     } else {
@@ -125,7 +150,8 @@ mod tests {
     #[test]
     fn test_chi_squared_non_uniform() {
         // Observed counts very different from expected
-        let observed = vec![80.0, 10.0, 10.0, 10.0, 10.0, 80.0];
+        // The totals must agree, or this is not a goodness-of-fit test.
+        let observed = vec![100.0, 25.0, 25.0, 25.0, 25.0, 100.0];
         let expected = vec![50.0; 6];
         let result = chi_squared_test(&observed, &expected, 0.05);
         assert!(result.p_value < 0.05);

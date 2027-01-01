@@ -1,5 +1,8 @@
 use crate::distributions::{Distribution, SampleStats};
 
+/// Most random draws one call may make.
+const MAX_DRAWS: usize = 10_000_000;
+
 /// Verify the Central Limit Theorem: sample means of any distribution converge to Normal.
 pub fn verify_clt<D: Distribution>(
     dist: &D,
@@ -7,6 +10,10 @@ pub fn verify_clt<D: Distribution>(
     num_means: usize,
     rng: &mut impl rand::Rng,
 ) -> SampleStats {
+    let draws = sample_size.checked_mul(num_means);
+    if sample_size == 0 || !draws.is_some_and(|n| n <= MAX_DRAWS) {
+        return SampleStats::from_samples(&[]);
+    }
     let mut means: Vec<f64> = Vec::with_capacity(num_means);
     for _ in 0..num_means {
         let sample: Vec<f64> = (0..sample_size).map(|_| dist.sample(rng)).collect();
@@ -22,6 +29,9 @@ pub fn verify_lln<D: Distribution>(
     max_samples: usize,
     rng: &mut impl rand::Rng,
 ) -> Vec<(usize, f64)> {
+    if max_samples > MAX_DRAWS {
+        return Vec::new();
+    }
     let true_mean = dist.mean();
     let mut running_sum = 0.0;
     let mut results = Vec::new();
@@ -41,14 +51,20 @@ pub fn empirical_cdf(samples: &[f64], x: f64) -> f64 {
 
 /// Kolmogorov-Smirnov statistic: max |empirical CDF - theoretical CDF|.
 pub fn ks_statistic<D: Distribution>(dist: &D, samples: &[f64]) -> f64 {
+    if samples.is_empty() || samples.iter().any(|x| x.is_nan()) {
+        return f64::NAN;
+    }
     let mut sorted = samples.to_vec();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    sorted.sort_by(f64::total_cmp);
     let n = sorted.len() as f64;
     let mut max_diff = 0.0;
     for (i, &x) in sorted.iter().enumerate() {
-        let emp_cdf = (i + 1) as f64 / n;
+        // The empirical CDF jumps from i/n to (i+1)/n at x.
         let theo_cdf = dist.cdf(x);
-        let diff = (emp_cdf - theo_cdf).abs();
+        let diff = (theo_cdf - i as f64 / n).max((i + 1) as f64 / n - theo_cdf);
+        if diff.is_nan() {
+            return f64::NAN;
+        }
         if diff > max_diff {
             max_diff = diff;
         }
